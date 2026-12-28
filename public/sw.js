@@ -1,5 +1,5 @@
 // Keeps CEE Wala Dai usable without internet: the app shell, its build files and the PDF reader's assets.
-const CACHE = 'cee-wala-dai-v1';
+const CACHE = 'cee-wala-dai-v2';
 const SHELL = '/';
 const OFFLINE = '/offline.html';
 const CORE = [SHELL, OFFLINE, '/manifest.webmanifest', '/logo.svg', '/favicon.svg', '/icons/icon-192.png'];

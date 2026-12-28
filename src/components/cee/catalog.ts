@@ -14,7 +14,7 @@ export const SUBJECT_COLOR: Record<string, string> = {
   Botany: "#4D7C0F",
   MAT: "#BE185D",
 };
-export const subjectColor = (s: string) => SUBJECT_COLOR[s] ?? "#0F566B";
+export const subjectColor = (s: string) => SUBJECT_COLOR[s] ?? "#6D28D9";
 
 /** ~54 seconds a question, the CEE exam pace (200 questions in 3 hours). */
 export const SECONDS_PER_QUESTION = 54;
@@ -129,7 +129,7 @@ export function resolveTest(key: string, bookmarks: string[] = []): CeeTest | nu
     }
     case "quick": {
       const questions = shuffle(tree).slice(0, 30);
-      return { key, title: "Quick Practice", about: `${questions.length} random questions from all subjects. A fast daily set.`, questions };
+      return { key, title: `Daily Quick ${questions.length}`, about: `${questions.length} random questions from all subjects. A fast daily set.`, questions };
     }
     case "bookmarks": {
       const questions = bookmarks.map((id) => byId.get(id)).filter(Boolean) as CeeQuestion[];

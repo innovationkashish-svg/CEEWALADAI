@@ -68,7 +68,7 @@ public class MainActivity extends BridgeActivity {
         webView.setHapticFeedbackEnabled(false);
     }
 
-    /** Petrol behind the status bar (battery, time…) with white icons. */
+    /** Violet behind the status bar (battery, time…) with white icons. */
     private static final int BRAND_STATUS_COLOR = 0xFF0F566B;
 
     @SuppressWarnings("deprecation")
@@ -202,13 +202,13 @@ public class MainActivity extends BridgeActivity {
             "<title>No Internet</title>" +
             "<style>" +
             "* { margin: 0; padding: 0; box-sizing: border-box; }" +
-            "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0F566B; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }" +
+            "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #6D28D9; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }" +
             ".container { background: white; border-radius: 20px; padding: 40px 30px; text-align: center; max-width: 400px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }" +
-            ".icon { width: 120px; height: 120px; margin: 0 auto 30px; background: #0F566B; border-radius: 50%; display: flex; align-items: center; justify-content: center; }" +
+            ".icon { width: 120px; height: 120px; margin: 0 auto 30px; background: #6D28D9; border-radius: 50%; display: flex; align-items: center; justify-content: center; }" +
             ".icon svg { width: 60px; height: 60px; color: white; }" +
             "h1 { font-size: 24px; font-weight: 700; color: #1a202c; margin-bottom: 12px; }" +
             "p { font-size: 16px; color: #64748b; line-height: 1.6; margin-bottom: 30px; }" +
-            "button { background: #0F566B; color: white; border: none; padding: 14px 40px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; transition: transform 0.2s; }" +
+            "button { background: #6D28D9; color: white; border: none; padding: 14px 40px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; transition: transform 0.2s; }" +
             "button:active { transform: scale(0.95); }" +
             ".tip { margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 12px; font-size: 14px; color: #475569; }" +
             "</style>" +

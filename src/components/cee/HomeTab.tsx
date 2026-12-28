@@ -1,67 +1,100 @@
 import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, FileText, Flame, GraduationCap, Shuffle, Swords } from "lucide-react";
+import { ArrowRight, FileText, Flame, GraduationCap, Play, Swords, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { activeDays, lastDays, streaks, studySeconds, summary, useCeeStats, type CeeAttempt } from "@/lib/ceeStats";
-import { byId, chapters, mockSize } from "./catalog";
+import { QUESTIONS_PER_MATCH, SECONDS_PER_QUESTION as BATTLE_SECONDS } from "@/lib/quizBattle/questions";
+import { bankSize, byId, chapters, mockSize, SECONDS_PER_QUESTION } from "./catalog";
 import { ChapterArt } from "./ChapterArt";
 import { PaperMap } from "./PaperMap";
 import { SUBJECT_ART } from "./SubjectTile";
-import { btnCoral, card, fmtDuration, Leaderboard, linkBtn, List, relTime, Row, Section, useCeeNav } from "./ui";
-
-const ico = "h-[18px] w-[18px]";
+import { card, fmtDuration, Leaderboard, linkBtn, List, pill, relTime, Row, Section, useCeeNav } from "./ui";
 
 export function HomeTab() {
   const { user } = useAuth();
   const stats = useCeeStats(user?.id ?? "guest");
   const navigate = useNavigate();
   const { go } = useCeeNav();
-  const first = (user?.fullName || "").split(" ")[0];
-  const streak = streaks(stats).current;
+  const first = (user?.fullName || "").split(" ")[0] || "Student";
   const s = summary(stats);
   const resume = Object.values(stats.sessions).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const done = resume ? Object.keys(resume.picks).length : 0;
+  const quick = Math.min(30, bankSize());
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[24px] bg-brand-800 px-5 py-6 text-white md:px-8 md:py-8">
-        <p className="text-sm text-brand-200">Namaste{first ? `, ${first}` : ""}</p>
-        <h1 className="mt-1 text-[26px] font-extrabold leading-[1.15] tracking-tight md:text-[34px]">
-          {resume ? resume.title : "Practise a little for CEE today."}
-        </h1>
-        {resume ? (
-          <div className="mt-4 flex items-center gap-3 text-sm text-brand-100">
-            <span className="h-1.5 w-40 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-coral-500" style={{ width: `${(done / resume.questionIds.length) * 100}%` }} /></span>
-            {done} of {resume.questionIds.length} answered
+    <div className="space-y-7">
+      {/* the lavender band continues from the header; the leaderboard overlaps it */}
+      <div>
+        <div className="relative -mx-4 -mt-5 overflow-hidden bg-gradient-to-b from-brand-200/80 to-brand-100/60 px-5 pb-20 pt-6 md:mx-0 md:mt-0 md:rounded-[24px] md:px-7">
+          <span aria-hidden="true" className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-white/45" />
+          <h1 className="relative text-[26px] font-extrabold tracking-tight text-slate-900">Namaste, <span className="text-brand-700">{first}</span></h1>
+          <div className="relative mt-3 flex flex-wrap gap-2 text-[13px] font-semibold text-slate-700">
+            <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 shadow-sm"><Flame className="h-4 w-4 text-orange-500" fill="currentColor" /> {streaks(stats).current} day streak</span>
+            <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">{s.solved} solved</span>
+            <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">{s.accuracy}% accuracy</span>
           </div>
-        ) : (
-          <p className="mt-2 text-sm text-brand-100">
-            {s.tests ? `${s.solved} questions solved, ${s.accuracy}% correct so far.` : "A short mixed set shows you which subjects need work."}
-          </p>
-        )}
-        <div className="mt-5 flex flex-wrap items-center gap-4">
-          <button onClick={() => go(resume ? { test: resume.key, play: 1 } : { test: "quick" })} className={btnCoral}>
-            {resume ? "Resume test" : "Start quick practice"} <ArrowRight className="h-4 w-4" />
-          </button>
-          {streak > 0 && <span className="flex items-center gap-1.5 text-sm font-semibold"><Flame className="h-4 w-4 text-coral-300" fill="currentColor" /> {streak} day streak</span>}
         </div>
-      </section>
-
-      <div className="grid gap-6 md:grid-cols-2 md:items-start">
-        <PaperMap />
-        <List>
-          <Row tint="brand" icon={<GraduationCap className={ico} />} title="Full mock test" meta={`${mockSize()} questions, CEE marking`} onClick={() => go({ test: "mock" })} />
-          {resume && <Row tint="brand" icon={<Shuffle className={ico} />} title="Quick practice" meta="Mixed questions from every subject" onClick={() => go({ test: "quick" })} />}
-          <Row tint="brand" icon={<Swords className={ico} />} title="Battle" meta="Race another student, or practise with the bot" onClick={() => navigate({ to: "/battle" })} />
-          <Row tint="brand" icon={<FileText className={ico} />} title="Past papers" meta="Previous year questions" onClick={() => go({ view: "papers" })} />
-        </List>
+        <div className="relative -mt-14 md:mx-5">
+          <Leaderboard range="week" limit={10} rows={2} title="Weekly Leaders" onViewAll={() => go({ view: "leaders" })} />
+        </div>
       </div>
 
-      <WeekCard onOpen={() => go({ view: "streak" })} />
+      {resume ? (
+        <button onClick={() => go({ test: resume.key, play: 1 })} className="relative flex w-full items-center gap-4 overflow-hidden rounded-[20px] border border-orange-100 bg-orange-50 p-4 text-left transition active:scale-[0.99]">
+          <span aria-hidden="true" className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-orange-100/60" />
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-orange-500 shadow-sm"><Play className="h-5 w-5" fill="currentColor" /></span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold text-orange-700">Continue your test</span>
+            <span className="block truncate text-base font-extrabold text-slate-900">{resume.title}</span>
+            <span className="mt-1.5 flex items-center gap-2">
+              <span className="h-1.5 w-28 overflow-hidden rounded-full bg-orange-200/70"><span className="block h-full rounded-full bg-orange-500" style={{ width: `${(done / resume.questionIds.length) * 100}%` }} /></span>
+              <span className="text-xs font-bold tabular-nums text-orange-700">{done}/{resume.questionIds.length}</span>
+            </span>
+          </span>
+          <span className="relative shrink-0 rounded-full bg-orange-600 px-4 py-2.5 text-sm font-bold text-white">Resume</span>
+        </button>
+      ) : (
+        <button onClick={() => go({ test: "quick" })} className="relative flex w-full items-center gap-4 overflow-hidden rounded-[20px] border border-brand-100 bg-brand-50 p-4 text-left transition active:scale-[0.99]">
+          <span aria-hidden="true" className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-brand-100/70" />
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-amber-500 shadow-sm"><Zap className="h-5 w-5" fill="currentColor" /></span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block text-base font-extrabold text-slate-900">Daily Quick {quick}</span>
+            <span className="block text-[13px] text-slate-500">Mixed questions · {Math.round((quick * SECONDS_PER_QUESTION) / 60)} min</span>
+          </span>
+          <span className={`relative ${pill}`}>Start</span>
+        </button>
+      )}
+
+      <Section title="Quiz Battle" action={<span className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Live 1v1</span>}>
+        <button onClick={() => navigate({ to: "/battle" })} className={`${card} flex w-full items-center gap-4 p-4 text-left transition active:scale-[0.99]`}>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Swords className="h-6 w-6" strokeWidth={2.2} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-extrabold text-slate-900">Beat a CEE student</span>
+            <span className="block text-[13px] text-slate-500">{QUESTIONS_PER_MATCH} questions · {BATTLE_SECONDS}s each</span>
+          </span>
+          <span className={pill}>Play</span>
+        </button>
+      </Section>
+
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          { title: "Full mock test", sub: `${mockSize()} questions, CEE marking`, icon: GraduationCap, tint: "bg-brand-100 text-brand-700", open: () => go({ test: "mock" }) },
+          { title: "Past papers", sub: "Previous year questions", icon: FileText, tint: "bg-amber-100 text-amber-700", open: () => go({ view: "papers" }) },
+        ].map((t) => (
+          <button key={t.title} onClick={t.open} className={`${card} p-4 text-left transition active:scale-[0.98]`}>
+            <span className={`grid h-11 w-11 place-items-center rounded-2xl ${t.tint}`}><t.icon className="h-5 w-5" /></span>
+            <span className="mt-3 block text-[15px] font-extrabold text-slate-900">{t.title}</span>
+            <span className="block text-[13px] leading-snug text-slate-500">{t.sub}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-7 md:grid-cols-2 md:items-start">
+        <PaperMap />
+        <WeekCard onOpen={() => go({ view: "streak" })} />
+      </div>
 
       <Recommendations />
-
-      <Leaderboard range="week" limit={10} rows={2} title="Weekly leaders" onViewAll={() => go({ view: "leaders" })} />
 
       {stats.attempts.length > 0 && (
         <Section title="Recent tests" action={stats.attempts.length > 3 && <button onClick={() => go({ view: "history" })} className={linkBtn}>View all</button>}>

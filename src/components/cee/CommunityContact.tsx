@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Mail, MessageCircle, Phone, Users } from "lucide-react";
-import { BackBar, Leaderboard, List, Row, Section, Segmented, useCeeNav } from "./ui";
+import { BackBar, Leaderboard, List, PageTitle, Row, Section, Segmented, useCeeNav } from "./ui";
 
 const WHATSAPP = "9823415625";
 const EMAIL = "contact.pranamsoftware@gmail.com";
@@ -10,10 +9,9 @@ const ico = "h-[18px] w-[18px]";
 const ext = <ExternalLink className="h-4 w-4 shrink-0 text-slate-300" />;
 
 export function ContactTab() {
-  const navigate = useNavigate();
   return (
     <div className="space-y-8">
-      <BackBar title="Help" subtitle="Questions about CEE or the app? Message us." onBack={() => navigate({ to: "/profile" })} />
+      <PageTitle title="Help" subtitle="Questions about CEE or the app? Message us." />
 
       <Section title="Contact">
         <List>

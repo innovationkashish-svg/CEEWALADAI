@@ -35,7 +35,7 @@ function numericId(id: string): number {
 function ensureChannel() {
   channelReady ??= LocalNotifications.createChannel({
     id: CHANNEL_ID, name: "CEE Wala Dai Alerts", description: "New tests, papers and updates",
-    importance: 5, visibility: 1, vibration: true, lights: true, lightColor: "#0F566B",
+    importance: 5, visibility: 1, vibration: true, lights: true, lightColor: "#6D28D9",
   }).catch(() => {});
   return channelReady;
 }
@@ -56,7 +56,7 @@ export async function showTrayNotification(n: { id: string; title: string; body:
     // Older app builds: plain notification.
     await ensureChannel();
     await LocalNotifications.schedule({
-      notifications: [{ id: numericId(n.id), title: n.title, body: n.body, largeBody: n.body, channelId: CHANNEL_ID, smallIcon: "ic_stat_cee", iconColor: "#0F566B", extra: { link: n.link || "/" } }],
+      notifications: [{ id: numericId(n.id), title: n.title, body: n.body, largeBody: n.body, channelId: CHANNEL_ID, smallIcon: "ic_stat_cee", iconColor: "#6D28D9", extra: { link: n.link || "/" } }],
     });
   } catch (error) {
     console.warn("Tray notification failed", error);

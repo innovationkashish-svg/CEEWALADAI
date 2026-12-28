@@ -93,13 +93,13 @@ const getSmtpTransporter = () => {
   return smtpTransporter;
 };
 const escapeEmailHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] || character);
-const emailHtml = ({ heading, code, message }: EmailTemplate) => `<!doctype html><html><body style="margin:0;background:#F2F6F6;font-family:Arial,sans-serif;color:#12303A">
+const emailHtml = ({ heading, code, message }: EmailTemplate) => `<!doctype html><html><body style="margin:0;background:#F8F7FC;font-family:Arial,sans-serif;color:#12303A">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border-radius:16px;overflow:hidden">
-<tr><td style="padding:22px 28px;background:#0F566B;color:#fff;font-size:19px;font-weight:700">${EMAIL_LOGO_URL ? `<img src="${escapeEmailHtml(EMAIL_LOGO_URL)}" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px">` : ""}CEE Wala Dai</td></tr>
+<tr><td style="padding:22px 28px;background:#6D28D9;color:#fff;font-size:19px;font-weight:700">${EMAIL_LOGO_URL ? `<img src="${escapeEmailHtml(EMAIL_LOGO_URL)}" width="36" height="36" alt="" style="vertical-align:middle;border-radius:9px;margin-right:10px">` : ""}CEE Wala Dai</td></tr>
 <tr><td style="padding:28px"><h1 style="margin:0 0 10px;font-size:22px">${escapeEmailHtml(heading)}</h1>
 <p style="margin:0;color:#48616A;font-size:15px;line-height:1.6">${escapeEmailHtml(message)}</p>
-<div style="margin:22px 0 0;padding:16px;border-radius:12px;background:#E8F1F3;color:#0F566B;text-align:center;font-size:28px;font-weight:700;letter-spacing:.14em">${escapeEmailHtml(code)}</div>
+<div style="margin:22px 0 0;padding:16px;border-radius:12px;background:#E8F1F3;color:#6D28D9;text-align:center;font-size:28px;font-weight:700;letter-spacing:.14em">${escapeEmailHtml(code)}</div>
 <p style="margin:18px 0 0;color:#6B828A;font-size:13px">If you didn't ask for this, you can ignore this email.</p></td></tr>
 </table></td></tr></table></body></html>`;
 
@@ -246,7 +246,7 @@ const sendFirebasePushToToken = async (
             channel_id: NOTIFICATION_CHANNEL,
             sound: NOTIFICATION_SOUND_FILE,
             icon: "ic_stat_cee",
-            color: "#0F566B",
+            color: "#6D28D9",
             ...(notification.image ? { image: notification.image } : {}),
           },
         },

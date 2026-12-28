@@ -30,16 +30,16 @@ export function ExamTimerIcon({ size = 28 }: { size?: number }) {
       <defs>
         <linearGradient id={`et${id}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#60A5FA" />
-          <stop offset="1" stopColor="#0F566B" />
+          <stop offset="1" stopColor="#6D28D9" />
         </linearGradient>
       </defs>
-      <rect x="13" y="2.5" width="6" height="3" rx="1.5" fill="#0F566B" />
-      <path d="M24.2 8.3l1.9-1.9" stroke="#0F566B" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="13" y="2.5" width="6" height="3" rx="1.5" fill="#6D28D9" />
+      <path d="M24.2 8.3l1.9-1.9" stroke="#6D28D9" strokeWidth="2.4" strokeLinecap="round" />
       <circle cx="16" cy="18" r="11" fill={`url(#et${id})`} />
       <circle cx="16" cy="18" r="8" fill="#fff" />
-      <path d="M16 18V12.6" stroke="#0F566B" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M16 18V12.6" stroke="#6D28D9" strokeWidth="2.4" strokeLinecap="round" />
       <path d="M16 18l3.4 2.2" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="16" cy="18" r="1.5" fill="#0F566B" />
+      <circle cx="16" cy="18" r="1.5" fill="#6D28D9" />
     </svg>
   );
 }

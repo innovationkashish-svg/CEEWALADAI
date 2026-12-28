@@ -22,7 +22,7 @@ export function NativePushBridge() {
     let active = true;
     const handles: Array<{ remove: () => Promise<void> }> = [];
     const setup = async () => {
-      await PushNotifications.createChannel({ id: CHANNEL_ID, name: "CEE Wala Dai Alerts", description: "New tests, papers and updates", importance: 5, visibility: 1, vibration: true, sound: "cee_alert.wav", lights: true, lightColor: "#0F566B" });
+      await PushNotifications.createChannel({ id: CHANNEL_ID, name: "CEE Wala Dai Alerts", description: "New tests, papers and updates", importance: 5, visibility: 1, vibration: true, sound: "cee_alert.wav", lights: true, lightColor: "#6D28D9" });
       handles.push(await PushNotifications.addListener("registration", ({ value }) => { if (!active) return; localStorage.setItem(TOKEN_KEY, value); void registerToken(value, user?.id || "").catch(console.warn); }));
       handles.push(await PushNotifications.addListener("registrationError", error => console.error("FCM registration error", error)));
       handles.push(await PushNotifications.addListener("pushNotificationReceived", notification => { if (!active) return; const data = (notification.data || {}) as Record<string, unknown>; const title = notification.title || "CEE Wala Dai"; const body = notification.body || "New update available"; const stableFallbackId = `push-${btoa(unescape(encodeURIComponent(`${title}|${body}|${String(data.sentAt || "")}`))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 48)}`; const id = String(data.notificationId || notification.id || stableFallbackId); add({ id, type: String(data.type || "system") as NotificationType, title, body, link: target(data) }); void showTrayNotification({ id, title, body, link: target(data), imageUrl: String(data.imageUrl || "") || undefined }); }));

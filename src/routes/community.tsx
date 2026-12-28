@@ -17,7 +17,7 @@ export const Route = createFileRoute("/community")({
   component: CommunityPage,
 });
 
-const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(11,55,69,0.06),0_4px_16px_rgba(11,55,69,0.05)]";
+const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(46,16,101,0.06),0_4px_16px_rgba(46,16,101,0.05)]";
 
 function CommunityPage() {
   const { user } = useAuth();

@@ -5,7 +5,7 @@ import { HelpCircle, FileText, Bell, X, CheckCheck, Trash2 } from "lucide-react"
 
 /* ── Icon per type ──────────────────────────────────────── */
 const TYPE_CONFIG: Record<NotificationType, { icon: React.ElementType; color: string; bg: string }> = {
-  quiz:        { icon: HelpCircle,    color: "#0F566B", bg: "#f5f3ff" },
+  quiz:        { icon: HelpCircle,    color: "#6D28D9", bg: "#f5f3ff" },
   note:        { icon: FileText,      color: "#ea580c", bg: "#fff7ed" },
   system:      { icon: Bell,          color: "#6b7280", bg: "#f3f4f6" },
 };

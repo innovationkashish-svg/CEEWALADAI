@@ -1,26 +1,18 @@
 import type { Config } from 'tailwindcss';
 
-/** Petrol: the app's one brand colour. Coral marks the single main action on a screen. */
+/** Violet: the app's one brand colour. */
 const brand = {
-  50: '#EEF7F9',
-  100: '#D6ECF1',
-  200: '#B0DAE4',
-  300: '#7CC0D0',
-  400: '#419DB3',
-  500: '#1F8099',
-  600: '#146A82',
-  700: '#0F566B',
-  800: '#0D4556',
-  900: '#0B3745',
-  950: '#06222C',
-};
-const coral = {
-  50: '#FEF2EF',
-  100: '#FDE1DB',
-  300: '#F7A798',
-  500: '#F0624D',
-  600: '#D94A35',
-  700: '#B53A28',
+  50: '#F5F3FF',
+  100: '#EDE9FE',
+  200: '#DDD6FE',
+  300: '#C4B5FD',
+  400: '#A78BFA',
+  500: '#8B5CF6',
+  600: '#7C3AED',
+  700: '#6D28D9',
+  800: '#5B21B6',
+  900: '#4C1D95',
+  950: '#2E1065',
 };
 
 const config: Config = {
@@ -31,11 +23,10 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Hanken Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         brand,
-        coral,
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

@@ -15,11 +15,11 @@ import { sfx } from "@/lib/sfx";
 import { MathText } from "@/components/MathText";
 import { useEnsureBattleQuestion } from "@/lib/quizBattle/extraQuestions";
 
-const PURPLE = "#0F566B";
+const PURPLE = "#6D28D9";
 const ORANGE = "#FF8A00";
-const TEAL = "#0F566B";
-const OPTION_TINTS = ["#D6ECF1", "#DBEAFE", "#FFEDD5", "#DCFCE7"];
-const OPTION_COLORS = ["#0F566B", "#3B82F6", "#FF8A00", "#22C55E"];
+const TEAL = "#6D28D9";
+const OPTION_TINTS = ["#EDE9FE", "#DBEAFE", "#FFEDD5", "#DCFCE7"];
+const OPTION_COLORS = ["#6D28D9", "#3B82F6", "#FF8A00", "#22C55E"];
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 /* ── small pieces ── */
@@ -49,7 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-export const roomBackground = (`linear-gradient(160deg, #146A82, ${TEAL})`);
+export const roomBackground = (`linear-gradient(160deg, #7C3AED, ${TEAL})`);
 
 /* ── entry card on the battle home ── */
 
@@ -58,7 +58,7 @@ export function FriendRoomCard({ onCreate, onJoin }: { onCreate: () => void; onJ
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-5 rounded-[28px] bg-white p-5 shadow-card">
       <div className="flex items-center gap-3">
-        <div className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: "#CCFBF1", color: accent }}>
+        <div className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: "#EDE9FE", color: accent }}>
           <Users className="h-6 w-6" />
         </div>
         <div className="min-w-0 flex-1">

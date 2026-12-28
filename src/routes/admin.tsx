@@ -40,7 +40,7 @@ function AdminPage() {
 
   return (
     <AdminPasswordLock title="CEE Wala Dai admin">
-      <div className="min-h-screen bg-[#F2F6F6] lg:pl-[240px]">
+      <div className="min-h-screen bg-[#F8F7FC] lg:pl-[240px]">
         <aside className="fixed inset-y-0 left-0 hidden w-[240px] flex-col bg-brand-900 px-3 py-5 text-brand-100 lg:flex">
           <p className="mb-6 flex items-center gap-2.5 px-2 text-[16px] font-extrabold text-white"><img src="/logo.svg" alt="" className="h-8 w-8 rounded-lg ring-1 ring-white/20" /> Admin</p>
           <nav aria-label="Admin" className="space-y-1">

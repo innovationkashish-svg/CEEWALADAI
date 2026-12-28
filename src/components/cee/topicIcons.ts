@@ -13,7 +13,7 @@ const C = {
   sky: ["#E0F2FE", "#BAE6FD", "#0369A1"],
   blue: ["#DBEAFE", "#BFDBFE", "#1D4ED8"],
   indigo: ["#E0E7FF", "#C7D2FE", "#4338CA"],
-  violet: ["#D6ECF1", "#DDD6FE", "#6D28D9"],
+  violet: ["#EDE9FE", "#DDD6FE", "#6D28D9"],
   purple: ["#F3E8FF", "#E9D5FF", "#7E22CE"],
   fuchsia: ["#FAE8FF", "#F5D0FE", "#A21CAF"],
   pink: ["#FCE7F3", "#FBCFE8", "#BE185D"],

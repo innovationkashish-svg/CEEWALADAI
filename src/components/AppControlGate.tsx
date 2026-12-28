@@ -74,7 +74,7 @@ export function AppControlGate({ children }: { children: ReactNode }) {
 
   if (settings.maintenanceMode && !isAdmin) {
     return (
-      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 via-white to-cyan-50 p-6">
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 via-white to-brand-100 p-6">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md rounded-[2rem] border border-brand-100 bg-white p-8 text-center shadow-2xl">
           <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-brand-50 text-brand-600"><Wrench className="h-10 w-10" /></div>
           <p className="mt-6 text-xs font-black uppercase tracking-[0.2em] text-brand-600">Maintenance mode</p>

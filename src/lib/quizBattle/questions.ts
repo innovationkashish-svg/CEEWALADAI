@@ -33,8 +33,8 @@ const GENERAL_TOPICS: BattleTopic[] = [
     id: "biology",
     name: "Biology",
     emoji: "🧬",
-    tint: "#D6ECF1",
-    color: "#0F566B",
+    tint: "#EDE9FE",
+    color: "#6D28D9",
     questions: mk("bio", [
       ["Powerhouse of the cell is…", ["Nucleus", "Mitochondria", "Ribosome", "Golgi body"], 1],
       ["DNA is mainly found in the…", ["Cytoplasm", "Cell wall", "Nucleus", "Vacuole"], 2],
@@ -112,7 +112,7 @@ const ceeFor = (subject?: string): BattleQuestion[] =>
 const base = (id: string) => (GENERAL_TOPICS.find((t) => t.id === id)?.questions ?? []).map((q) => ({ ...q, src: "general" }));
 
 export const CEE_BATTLE_TOPICS: BattleTopic[] = [
-  { id: "cee-mix", name: "CEE Mix", emoji: "🩺", tint: "#D6ECF1", color: "#0F566B", questions: ceeFor() },
+  { id: "cee-mix", name: "CEE Mix", emoji: "🩺", tint: "#EDE9FE", color: "#6D28D9", questions: ceeFor() },
   { id: "cee-physics", name: "Physics", emoji: "⚛️", tint: "#DBEAFE", color: "#1D4ED8", questions: [...ceeFor("Physics"), ...base("physics")] },
   { id: "cee-chemistry", name: "Chemistry", emoji: "🧪", tint: "#FFEDD5", color: "#C2410C", questions: [...ceeFor("Chemistry"), ...base("chemistry")] },
   { id: "cee-biology", name: "Biology", emoji: "🧬", tint: "#DCFCE7", color: "#047857", questions: [...ceeFor("Biology"), ...base("biology")] },

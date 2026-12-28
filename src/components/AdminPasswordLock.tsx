@@ -45,7 +45,7 @@ export function AdminPasswordLock({ title, children }: { title: string; children
   if (unlocked) return <>{children}</>;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F2F6F6] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-4">
       <motion.form
         onSubmit={submit}
         initial={{ opacity: 0, y: 16 }}
@@ -54,7 +54,7 @@ export function AdminPasswordLock({ title, children }: { title: string; children
       >
         <div
           className="absolute -top-9 left-1/2 grid h-[72px] w-[72px] -translate-x-1/2 place-items-center overflow-hidden rounded-md bg-white p-1.5"
-          style={{ boxShadow: "0 4px 20px rgba(0,0,0,.14), 0 7px 10px -5px rgba(15,86,107,.4)" }}
+          style={{ boxShadow: "0 4px 20px rgba(0,0,0,.14), 0 7px 10px -5px rgba(109,40,217,.4)" }}
         >
           <img src="/logo.svg" alt="CEE Wala Dai" className="h-full w-full object-contain" />
         </div>
@@ -68,7 +68,7 @@ export function AdminPasswordLock({ title, children }: { title: string; children
             placeholder="Password"
             autoFocus
             autoComplete="current-password"
-            className="w-full border-0 border-b border-[#d2d2d2] bg-transparent py-2 pr-10 text-[15px] text-[#3c4858] shadow-none outline-none ring-0 transition focus:shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-[#aaa] focus:border-b-2 focus:border-[#0F566B]"
+            className="w-full border-0 border-b border-[#d2d2d2] bg-transparent py-2 pr-10 text-[15px] text-[#3c4858] shadow-none outline-none ring-0 transition focus:shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-[#aaa] focus:border-b-2 focus:border-[#6D28D9]"
           />
           <button
             type="button"
@@ -92,7 +92,7 @@ export function AdminPasswordLock({ title, children }: { title: string; children
           type="submit"
           disabled={!password || busy}
           className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded text-sm font-medium uppercase tracking-wide text-white transition disabled:opacity-60"
-          style={{ background: "#0F566B", boxShadow: "0 2px 2px rgba(15,86,107,.14), 0 3px 1px -2px rgba(15,86,107,.2), 0 1px 5px rgba(15,86,107,.12)" }}
+          style={{ background: "#6D28D9", boxShadow: "0 2px 2px rgba(109,40,217,.14), 0 3px 1px -2px rgba(109,40,217,.2), 0 1px 5px rgba(109,40,217,.12)" }}
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Unlock
         </button>

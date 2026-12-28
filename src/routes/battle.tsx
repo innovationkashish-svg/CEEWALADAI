@@ -34,7 +34,7 @@ import {
 import { TopicIcon } from "@/components/quizBattle/TopicIcon";
 import { FriendRoomCard, JoinRoomSheet, RoomScreen, roomBackground } from "@/components/quizBattle/FriendRoom";
 import { RoomEngine } from "@/lib/quizBattle/room";
-import { btnCoral, PageTitle } from "@/components/cee/ui";
+import { PageTitle } from "@/components/cee/ui";
 import { useBackHandler } from "@/components/BackButtonManager";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
@@ -56,12 +56,12 @@ export const Route = createFileRoute("/battle")({
   component: QuizBattlePage,
 });
 
-const TEAL = "#0F566B";
+const VIOLET = "#6D28D9";
 
-const PURPLE = "#0F566B";
-const ORANGE = "#D94A35";
-const OPTION_TINTS = ["#D6ECF1", "#D6ECF1", "#D6ECF1", "#D6ECF1"];
-const OPTION_COLORS = ["#0F566B", "#0F566B", "#0F566B", "#0F566B"];
+const PURPLE = "#6D28D9";
+const ORANGE = "#EA580C";
+const OPTION_TINTS = ["#EDE9FE", "#EDE9FE", "#EDE9FE", "#EDE9FE"];
+const OPTION_COLORS = ["#6D28D9", "#6D28D9", "#6D28D9", "#6D28D9"];
 
 /* ── engine hook ───────────────────────────────────────────── */
 
@@ -182,7 +182,7 @@ function QuizBattlePage() {
             className="fixed inset-0 z-[70] overflow-y-auto"
             style={{
               background:
-                state.phase === "finished" ? "#F2F6F6" : TEAL,
+                state.phase === "finished" ? "#F8F7FC" : VIOLET,
             }}
           >
             <GameScreen
@@ -263,8 +263,8 @@ function Avatar({ player, size = 56, ring }: { player: Player | null; size?: num
         height: size,
         fontSize: size * 0.36,
         background: player?.isBot
-          ? "#146A82"
-          : "#D94A35",
+          ? "#7C3AED"
+          : "#EA580C",
         boxShadow: ring ? `0 0 0 4px ${ring}` : undefined,
       }}
     >
@@ -313,13 +313,13 @@ function BattleHome({
     <div>
       <PageTitle title="Battle" subtitle="Ten questions against another student. Faster correct answers score more." />
 
-      <div className="flex items-center gap-4 rounded-[24px] bg-brand-800 p-6 text-white">
+      <div className="flex items-center gap-4 rounded-[24px] bg-gradient-to-br from-brand-800 to-brand-600 p-6 text-white">
         <div className="flex-1">
           <h2 className="text-2xl font-extrabold leading-tight">Find an opponent</h2>
           <p className="mt-1 text-sm text-brand-100">If nobody is online, play the practice bot.</p>
-          <button onClick={onPlay} className={`${btnCoral} mt-4`}>Play now</button>
+          <button onClick={onPlay} className="mt-4 rounded-full bg-white px-6 py-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50 active:scale-[0.99]">Play now</button>
         </div>
-        <Swords className="h-20 w-20 shrink-0 text-brand-400" strokeWidth={1.2} />
+        <Swords className="h-20 w-20 shrink-0 text-brand-300" strokeWidth={1.2} />
       </div>
 
       {friendRoom}
@@ -327,7 +327,7 @@ function BattleHome({
       {/* Stats */}
       <div className="mt-5 grid grid-cols-3 gap-3">
         {[
-          { label: "Played", value: history.length, color: PURPLE, tint: "#D6ECF1" },
+          { label: "Played", value: history.length, color: PURPLE, tint: "#EDE9FE" },
           { label: "Wins", value: wins, color: ORANGE, tint: "#FFEDD5" },
           { label: "Best", value: best, color: "#22C55E", tint: "#DCFCE7" },
         ].map((s) => (
@@ -387,7 +387,7 @@ function BattleHome({
               <div
                 key={h.at}
                 className="flex items-center gap-3 rounded-3xl p-3.5"
-                style={{ background: t?.tint ?? "#D6ECF1" }}
+                style={{ background: t?.tint ?? "#EDE9FE" }}
               >
                 <NumberBadge n={i + 1} color={t?.color ?? PURPLE} />
                 <div className="min-w-0 flex-1">
@@ -429,16 +429,16 @@ function TopicPicker({
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="pb-10 pt-5">
+    <div className="-mt-5 pb-10 md:mt-0">
       <div
         className="relative -mx-4 overflow-hidden rounded-b-[36px] px-5 pb-16 pt-5 text-white md:mx-0 md:rounded-[32px]"
-        style={{ background: `linear-gradient(160deg, #146A82, ${TEAL})` }}
+        style={{ background: `linear-gradient(160deg, #7C3AED, ${VIOLET})` }}
       >
         <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
         <button
           onClick={onBack}
           className="relative grid h-10 w-10 place-items-center rounded-full bg-white"
-          style={{ color: TEAL }}
+          style={{ color: VIOLET }}
           aria-label="Back"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -907,8 +907,8 @@ function ResultView({
             result === "win"
               ? `${ORANGE}`
               : result === "lose"
-                ? TEAL
-                : "#146A82",
+                ? VIOLET
+                : "#7C3AED",
         }}
       >
         <p className="relative text-sm font-bold text-white/80">Result</p>
@@ -948,7 +948,7 @@ function ResultView({
               onClick={onRematch}
               disabled={state.rematch.me}
               className="flex w-full items-center justify-center gap-2 rounded-full py-4 text-base font-black text-white shadow-glow disabled:opacity-80"
-              style={{ background: `linear-gradient(135deg, ${PURPLE}, #1F8099)` }}
+              style={{ background: `linear-gradient(135deg, ${PURPLE}, #8B5CF6)` }}
             >
               <RotateCcw className={`h-5 w-5 ${state.rematch.me ? "animate-spin" : ""}`} /> {rematchLabel}
             </button>
@@ -1021,7 +1021,7 @@ function ResultPlayer({
         {crowned && (
           <Crown className="absolute -top-6 left-1/2 h-8 w-8 -translate-x-1/2 fill-amber-400 text-amber-500" />
         )}
-        <Avatar player={player} size={76} ring={crowned ? "#FBBF24" : "#D6ECF1"} />
+        <Avatar player={player} size={76} ring={crowned ? "#FBBF24" : "#EDE9FE"} />
       </div>
       <p className="mt-3 max-w-full truncate text-sm font-black">{player.name}</p>
       <p className="text-[11px] font-bold text-slate-400">{label}</p>

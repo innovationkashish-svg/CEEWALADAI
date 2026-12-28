@@ -35,12 +35,12 @@ export function useCeeNav() {
   return { go, back };
 }
 
-/* ── design tokens: petrol brand, pale grey-green page, white cards ── */
-export const BRAND = "#0F566B";
-export const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(11,55,69,0.06),0_4px_16px_rgba(11,55,69,0.05)]";
+/* ── design tokens: violet brand, lavender-white page, white cards ── */
+export const BRAND = "#6D28D9";
+export const card = "rounded-[20px] bg-white shadow-[0_1px_2px_rgba(46,16,101,0.06),0_4px_16px_rgba(46,16,101,0.05)]";
 export const btnPrimary = "inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-brand-700/25 transition hover:bg-brand-800 active:scale-[0.99] disabled:opacity-40";
-/** The one main action on a screen. */
-export const btnCoral = "inline-flex items-center justify-center gap-2 rounded-xl bg-coral-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-coral-700 active:scale-[0.99] disabled:opacity-40";
+/** Rounded action label at the right of a home card. */
+export const pill = "shrink-0 rounded-full bg-brand-700 px-5 py-2.5 text-sm font-bold text-white";
 export const btnSecondary = "inline-flex items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-5 py-3 text-sm font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40";
 
 /** Soft icon-chip colours. */
@@ -69,23 +69,25 @@ export function CeeHeader() {
     document.addEventListener("click", close);
     return () => document.removeEventListener("click", close);
   }, [open]);
-  const iconBtn = "relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-brand-800 hover:bg-brand-50";
+  const iconBtn = "relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 hover:bg-brand-100";
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-200 bg-white md:left-[232px]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-        <div className="mx-auto flex h-14 max-w-2xl items-center gap-1 px-4 md:max-w-4xl md:px-8">
-          <Link to="/" className="mr-auto flex items-center gap-2 md:hidden">
-            <img src="/logo.svg" alt="" className="h-8 w-8" />
-            <span className="text-[17px] font-extrabold tracking-tight text-brand-900">CEE Wala Dai</span>
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-brand-100 bg-white/95 backdrop-blur-xl md:left-[232px]" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-2.5 px-4 md:max-w-4xl md:px-8">
+          <Link to="/profile" aria-label="Profile" className="flex min-w-0 flex-1 items-center gap-3 md:hidden">
+            <Avatar name={user?.fullName || "Guest"} src={user?.avatar} size={38} className="ring-2 ring-brand-200" />
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[11px] font-medium text-slate-500">Preparing for</span>
+              <span className="block truncate text-[15px] font-bold text-slate-900">CEE · <span className="text-brand-700">Medical Entrance</span></span>
+            </span>
           </Link>
-          <p className="mr-auto hidden text-sm text-slate-500 md:block">Nepal medical entrance preparation</p>
+          <p className="mr-auto hidden text-[15px] font-bold text-slate-900 md:block"><span className="font-medium text-slate-500">Preparing for</span> CEE · <span className="text-brand-700">Medical Entrance</span></p>
           <ShareAppButton className={iconBtn} />
           <button onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"} className={iconBtn}>
             <Bell className="h-5 w-5" />
-            {unreadCount > 0 && <span className="absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-coral-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+            {unreadCount > 0 && <span className="absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">{unreadCount > 9 ? "9+" : unreadCount}</span>}
           </button>
-          <Link to="/profile" aria-label="Profile" className="ml-1 shrink-0 md:hidden"><Avatar name={user?.fullName || "Guest"} src={user?.avatar} size={34} /></Link>
         </div>
       </header>
       <NotificationDropdown open={open} onClose={() => setOpen(false)} />
@@ -271,13 +273,13 @@ function MyRank({ leaders, me, name, avatar }: { leaders: Leader[]; me: Leaderbo
   const ahead = rank > 1 ? [...leaders].reverse().find((l) => l.rank < rank) : undefined;
   const gap = ahead ? ahead.points - points + 1 : 0;
   return (
-    <div className="m-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-3">
+    <div className="mx-4 mb-4 flex items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-3">
       <span className="grid h-10 min-w-10 place-items-center rounded-xl bg-brand-700 px-1 text-sm font-black text-white">{rank ? `#${rank}` : "–"}</span>
       <Avatar name={name} src={avatar} size={36} className="ring-2 ring-white" />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block text-sm font-bold text-slate-900">Your rank</span>
         <span className="block truncate text-xs text-slate-500">
-          {!rank ? "Finish a test this week to get ranked" : rank === 1 ? "You're on top. Keep it up!" : ahead ? `${gap} pts to reach #${ahead.rank}` : "Keep practising to climb"}
+          {!rank ? "Finish a test to get ranked" : rank === 1 ? "You're on top. Keep it up!" : ahead ? `${gap} pts to reach #${ahead.rank}` : "Keep practising to climb"}
         </span>
       </span>
       <span className="text-right leading-tight"><span className="block text-lg font-black text-brand-700">{points}</span><span className="text-[10px] uppercase text-slate-400">pts</span></span>

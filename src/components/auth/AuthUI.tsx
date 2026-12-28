@@ -150,7 +150,7 @@ function AuthTabs({ active }: { active: "login" | "signup" }) {
 }
 
 /**
- * Auth layout: petrol brand header with the logo, and a white card that holds the form.
+ * Auth layout: violet brand header with the logo, and a white card that holds the form.
  * Phones: the card fills the width under the header. Larger screens: a centered card.
  */
 export function AuthShell({
@@ -168,9 +168,9 @@ export function AuthShell({
   subtitle?: React.ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-screen min-h-[100dvh] flex-col bg-slate-50">
+    <div className="relative flex min-h-screen min-h-[100dvh] flex-col bg-[#F8F7FC]">
       {/* brand header */}
-      <div className="relative overflow-hidden bg-brand-800 px-5 pb-20 pt-[max(2.25rem,calc(env(safe-area-inset-top)+1.25rem))] text-white sm:pb-28">
+      <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 to-brand-600 px-5 pb-20 pt-[max(2.25rem,calc(env(safe-area-inset-top)+1.25rem))] text-white sm:pb-28">
         <a href="/" className="relative mx-auto flex w-full max-w-[420px] items-center gap-3" aria-label="CEE Wala Dai home">
           <img src="/logo.svg" alt="" className="h-14 w-14" />
           <span>

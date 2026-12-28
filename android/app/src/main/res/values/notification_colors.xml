@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- CEE Wala Dai brand accent for notifications (icon tint + app name colour). -->
-    <color name="notification_accent">#0F566B</color>
+    <color name="notification_accent">#6D28D9</color>
 </resources>

@@ -51,7 +51,7 @@ export function TestsTab() {
         </Section>
       )}
 
-      <button onClick={() => go({ test: "mock" })} className="flex w-full items-center gap-4 rounded-[20px] bg-brand-800 p-5 text-left text-white transition hover:bg-brand-900">
+      <button onClick={() => go({ test: "mock" })} className="flex w-full items-center gap-4 rounded-[20px] bg-gradient-to-br from-brand-800 to-brand-600 p-5 text-left text-white transition active:scale-[0.99]">
         <span className="min-w-0 flex-1">
           <span className="block text-xl font-extrabold">Full mock test</span>
           <span className="mt-0.5 block text-[13px] text-brand-100">{mockSize()} questions in CEE proportions, −0.25 for a wrong answer</span>
@@ -71,7 +71,7 @@ export function TestsTab() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {[
-          { title: "Quick practice", sub: `${Math.min(30, bankSize())} random questions`, icon: Shuffle, tint: "bg-brand-100 text-brand-700", to: { test: "quick" } },
+          { title: `Daily Quick ${Math.min(30, bankSize())}`, sub: "Mixed questions", icon: Shuffle, tint: "bg-brand-100 text-brand-700", to: { test: "quick" } },
           { title: "Past Papers", sub: pdfCount ? `${pdfCount} PDF${pdfCount === 1 ? "" : "s"} · ${papers.length} sets` : `${papers.length} papers`, icon: FileText, tint: "bg-amber-100 text-amber-700", to: { view: "papers" as const } },
           { title: "Bookmarks", sub: stats.bookmarks.length ? `${stats.bookmarks.length} saved` : "Save tricky ones", icon: Bookmark, tint: "bg-rose-100 text-rose-700", to: { view: "bookmarks" as const } },
         ].map((t) => (
