@@ -1,0 +1,37 @@
+PRIVACY POLICY FOR CEE WALA DAI
+
+Last updated: December 28, 2026
+App package: com.ceewaladai.app
+Contact: contact.pranamsoftware@gmail.com
+
+1. WHAT WE COLLECT
+- Account: your name, email address and, if you add it, your phone number and photo.
+- Password: stored only as a one-way hash. We cannot read it.
+- Google sign-in (optional): the name, email address and photo on your Google account.
+- Device: an ID for the phone and the browser you sign in on, used to keep an account to one of each.
+- Practice: the title, score and time of finished tests, used for the leaderboard.
+- Community: the posts, photos, comments and likes you add. "Anonymous" hides your name from other
+  students; our moderators can still see it.
+- Notifications: a push token, if you allow notifications.
+
+Your answers, bookmarks and streak are kept on your device. If you practise without an account,
+nothing about your practice is sent to us.
+
+2. HOW WE USE IT
+To sign you in, show your progress and the leaderboard, run the community, send the notifications
+you allow, and stop accounts being shared or abused. We do not sell your data or show ads.
+
+3. WHO PROCESSES IT
+Our hosting and database (Vercel, Supabase), photo storage (Cloudinary), Google sign-in and Firebase
+notifications, and our email provider for password resets. Their servers may be outside Nepal.
+
+4. YOUR CHOICES
+You can change your name, photo and password in the app. To get a copy of your data or delete your
+account, email contact.pranamsoftware@gmail.com from your registered address. We delete accounts,
+with their scores, posts and comments, within 30 days of the request.
+
+5. CHILDREN
+The app is for students preparing for the CEE. If you are under 13, use it only with a parent's consent.
+
+6. CHANGES
+We will update the date above when this policy changes, and tell you in the app if the change matters.

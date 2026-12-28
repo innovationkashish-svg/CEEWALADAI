@@ -1,0 +1,424 @@
+@import "tw-animate-css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom Variables */
+:root {
+  /* Minimal, professional neutral theme */
+  --radius: 0.75rem;
+  --background: 0 0% 98%;
+  --foreground: 240 10% 4%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 4%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 4%;
+  --primary: 194 75% 24%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 5% 96%;
+  --secondary-foreground: 240 6% 10%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 240 4% 46%;
+  --accent: 191 48% 95%;
+  --accent-foreground: 194 75% 24%;
+  --border: 240 6% 90%;
+  --input: 240 6% 90%;
+  --ring: 194 75% 24%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+}
+
+
+/* Glass morphism effect */
+.glass {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e2e8f0;
+  backdrop-filter: blur(16px);
+}
+
+/* Gradient backgrounds */
+.gradient-hero {
+  background: linear-gradient(135deg, #0F566B 0%, #0F566B 55%, #1F8099 100%);
+}
+
+.gradient-saffron {
+  background: linear-gradient(135deg, #FF8A00 0%, #FFB547 100%);
+}
+
+.gradient-royal {
+  background: linear-gradient(135deg, #0F566B 0%, #0F566B 55%, #1F8099 100%);
+}
+
+.gradient-gold {
+  background: linear-gradient(135deg, #FF8A00 0%, #FF6B00 100%);
+}
+
+/* Shadows */
+.shadow-glow {
+  box-shadow: 0 10px 28px rgba(15, 86, 107, 0.24);
+}
+
+.shadow-card {
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.shadow-elegant {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12), 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #0F566B;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0F566B;
+}
+
+/* Hide scrollbar but allow scrolling */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animation classes */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideDown {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideLeft {
+  from {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideRight {
+  from {
+    transform: translateX(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s ease-in-out;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.3s ease-in-out;
+}
+
+.animate-slide-left {
+  animation: slideLeft 0.3s ease-in-out;
+}
+
+.animate-slide-right {
+  animation: slideRight 0.3s ease-in-out;
+}
+
+/* Utility classes */
+@layer utilities {
+  .max-w-2xl-safe {
+    max-width: min(100% - 2rem, 640px);
+  }
+
+  .text-gradient {
+    background: linear-gradient(135deg, #0F566B 0%, #0F566B 55%, #1F8099 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
+
+/* App shell transitions */
+.page-enter {
+  animation: slideUp 0.3s ease-out;
+}
+
+.page-exit {
+  animation: slideDown 0.2s ease-in;
+}
+
+/* Responsive design patterns */
+@media (max-width: 640px) {
+  .hidden-mobile {
+    display: none;
+  }
+}
+
+@media (min-width: 641px) {
+  .hidden-desktop {
+    display: none;
+  }
+}
+
+/* Print styles */
+@media print {
+  body {
+    background: white;
+  }
+
+  .no-print {
+    display: none;
+  }
+}
+/* Minimal professional visual system */
+html {
+  background: #F2F6F6;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: #09090B;
+  background: #F2F6F6;
+  font-family: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, h5, h6, button, nav {
+  font-family: inherit;
+  letter-spacing: -0.011em;
+}
+
+::selection {
+  color: #ffffff;
+  background: #0F566B;
+}
+
+button, a, input, textarea, select {
+  font-family: inherit;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease,
+    box-shadow 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 2px solid #1F8099;
+  outline-offset: 2px;
+}
+
+.glass {
+  background: #ffffff;
+  border: 1px solid #E4E4E7;
+}
+
+/* Gradients collapse to calm solids */
+.gradient-hero,
+.gradient-royal {
+  background: linear-gradient(135deg, #0F566B 0%, #0F566B 100%);
+}
+
+.gradient-saffron,
+.gradient-gold {
+  background: linear-gradient(135deg, #F59E0B 0%, #F97316 100%);
+}
+
+.text-gradient {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: #09090B;
+}
+
+.shadow-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.shadow-glow {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.shadow-elegant {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.glass.shadow-card,
+.glass.shadow-elegant {
+  overflow: hidden;
+}
+
+.glass.shadow-card:hover {
+  border-color: #D4D4D8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+  border-color: #E4E4E7;
+  background-color: #ffffff;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus, select:focus {
+  border-color: #18181B;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.08);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D4D4D8;
+  border: 2px solid #F2F6F6;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A1A1AA;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.math-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.math-text .katex-display {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+  text-align: left;
+}
+
+.math-text .katex {
+  font-size: 1.08em;
+}
+/* Line clamp utilities */
+.line-clamp-1 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.line-clamp-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.line-clamp-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Auth screens: minimal inputs (more specific than the global input rule above) */
+input.auth-input:not([type="checkbox"]):not([type="radio"]) {
+  border: 1px solid #e4e4e7;
+  background-color: #fafafa;
+  box-shadow: none;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+input.auth-input:not([type="checkbox"]):not([type="radio"]):hover {
+  border-color: #d4d4d8;
+}
+input.auth-input:not([type="checkbox"]):not([type="radio"]):focus {
+  border-color: #0F566B;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(15, 86, 107, 0.12);
+  outline: none;
+}
+input.auth-input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"] {
+  border-color: #f87171;
+}
+input.auth-input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"]:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+input.auth-input:not([type="checkbox"]):not([type="radio"]):disabled {
+  background-color: #fafafa;
+  color: #71717a;
+}
+
+/* Password boxes are plain text inputs masked with dots, so no browser/autofill "Save password" prompt. */
+input.secret-input {
+  -webkit-text-security: disc;
+  text-security: disc;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+}
+
+/* Never reveal web addresses: no long-press link/image preview or drag-to-copy URL. */
+a, img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+

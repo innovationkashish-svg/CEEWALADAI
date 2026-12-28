@@ -1,0 +1,27 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+.vercel
+
+# Android Signing Keys (SECURITY: Never commit these!)
+android/key.properties
+android/app/upload-keystore.jks
+android/app/*.jks
+android/app/*.keystore
+android/app/upload_certificate.pem
+*.jks
+*.keystore
+
+# Firebase service-account keys (never commit)
+firebase json/
+*firebase-adminsdk*.json
+
+# Release builds
+*.apk
+*.aab
