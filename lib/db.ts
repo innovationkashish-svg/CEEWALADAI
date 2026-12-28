@@ -1,10 +1,19 @@
 import dotenv from "dotenv";
 import { Pool } from "pg";
 import { SCHEMA_SQL } from "./schema.js";
+import { SUPABASE_ROOT_CA } from "./supabase-ca.js";
 
 dotenv.config();
 
 export type RowDataPacket = Record<string, any>;
+
+const isSupabaseHost = (value: string) => {
+  try {
+    return /\.supabase\.(com|co)$/.test(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+};
 
 let pool: Pool | null = null;
 let initPromise: Promise<void> | null = null;
@@ -35,7 +44,7 @@ const getPool = () => {
   const verify = String(process.env.SUPABASE_SSL_REJECT_UNAUTHORIZED ?? "true").toLowerCase() !== "false";
   pool = new Pool({
     connectionString: normalizeSupabasePoolerUrl(url),
-    ssl: sslOff ? false : { rejectUnauthorized: verify },
+    ssl: sslOff ? false : { rejectUnauthorized: verify, ...(isSupabaseHost(url) ? { ca: SUPABASE_ROOT_CA } : {}) },
     max: Number(process.env.POSTGRES_POOL_MAX || 1),
   });
   pool.on("error", (error) => console.error("Unexpected idle Postgres connection error", error.message));
