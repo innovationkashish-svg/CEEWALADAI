@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Image, RefreshCw, Save, Send, ShieldAlert } from "lucide-react";
+import { BellRing, Image, Send, ShieldAlert } from "lucide-react";
 import { useAppSettings, type AppSettings } from "@/contexts/AppSettingsContext";
 import { toast } from "sonner";
+import { AppUpdatePanel } from "@/components/admin/AppUpdatePanel";
 import { ImageUploader } from "@/components/common/ImageUploader";
 import { saveAppSetting, sendBackgroundPush } from "@/lib/adminPush";
 
@@ -30,11 +31,12 @@ export function AdminAppControl() {
   formRef.current = form;
   useEffect(() => { if (!dirtyRef.current) setForm(settings); }, [settings]);
 
-  const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+  const change = (next: Partial<AppSettings>) => {
     dirtyRef.current = true;
     setSaveState("idle");
-    setForm(current => ({ ...current, [key]: value }));
+    setForm(current => ({ ...current, ...next }));
   };
+  const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => change({ [key]: value } as Partial<AppSettings>);
 
   useEffect(() => {
     if (!dirtyRef.current) return;
@@ -83,7 +85,7 @@ export function AdminAppControl() {
 
       <div className="rounded-2xl border border-amber-200 bg-white p-4"><h3 className="mb-3 flex items-center gap-2 font-black"><ShieldAlert className="h-5 w-5 text-amber-600" /> Maintenance</h3><div className="space-y-3"><SettingsToggle label="Maintenance mode" value={form.maintenanceMode} onChange={v => void update("maintenanceMode", v)} /><SettingsField label="Title" value={form.maintenanceTitle} onChange={v => void update("maintenanceTitle", v)} /><SettingsField label="Message" value={form.maintenanceMessage} onChange={v => void update("maintenanceMessage", v)} /></div></div>
 
-      <div className="rounded-2xl border border-brand-200 bg-white p-4"><h3 className="mb-3 flex items-center gap-2 font-black"><RefreshCw className="h-5 w-5 text-brand-600" /> App Update Dialog</h3><div className="space-y-3"><SettingsToggle label="Show update dialog" value={form.updateDialogEnabled} onChange={v => void update("updateDialogEnabled", v)} /><div className="grid gap-3 sm:grid-cols-2"><SettingsField label="Version" value={form.updateVersion} onChange={v => void update("updateVersion", v)} /><SettingsField label="Update URL" value={form.updateUrl} onChange={v => void update("updateUrl", v)} /></div><SettingsField label="Dialog title" value={form.updateTitle} onChange={v => void update("updateTitle", v)} /><SettingsField label="Update message" value={form.updateMessage} onChange={v => void update("updateMessage", v)} /></div></div>
+      <AppUpdatePanel form={form} onChange={change} />
 
       <div className="rounded-2xl border border-emerald-200 bg-white p-4"><h3 className="mb-1 flex items-center gap-2 font-black"><BellRing className="h-5 w-5 text-emerald-600" /> Push Notification</h3><p className="mb-3 text-xs text-slate-500">Shows an instant in-app banner, browser notification, and Android local notification when permission is granted.</p><div className="space-y-3"><SettingsToggle label="Keep notification banner active" value={form.pushBannerEnabled} onChange={v => void update("pushBannerEnabled", v)} /><SettingsField label="Notification title" value={form.pushTitle} onChange={v => void update("pushTitle", v)} /><SettingsField label="Message" value={form.pushMessage} onChange={v => void update("pushMessage", v)} /><div className="grid gap-3 sm:grid-cols-2"><SettingsField label="Image URL" value={form.pushImage} onChange={v => void update("pushImage", v)} /><SettingsField label="Open URL" value={form.pushActionUrl} onChange={v => void update("pushActionUrl", v)} /></div><button onClick={sendPush} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white"><Send className="h-4 w-4" /> Send & Activate Push</button></div></div>
     </section>

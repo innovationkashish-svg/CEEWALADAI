@@ -170,6 +170,10 @@ DO $$ BEGIN
     INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
     VALUES ('images', 'images', true, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'])
     ON CONFLICT (id) DO NOTHING;
+    -- Android app files offered from Admin > App control.
+    INSERT INTO storage.buckets (id, name, public, allowed_mime_types)
+    VALUES ('app-releases', 'app-releases', true, ARRAY['application/vnd.android.package-archive'])
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 END $$;
 `;

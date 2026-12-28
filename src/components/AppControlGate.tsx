@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Download, Megaphone, RefreshCw, Wrench, X } from "lucide-react";
 import { useAppSettings } from "@/contexts/AppSettingsContext";
+import { isNewer, openOutside, useInstalledVersion } from "@/lib/appVersion";
 
 export function AppControlGate({ children }: { children: ReactNode }) {
   const { settings, isLoading, remoteLoaded } = useAppSettings();
@@ -11,6 +12,9 @@ export function AppControlGate({ children }: { children: ReactNode }) {
   const [waitTimedOut, setWaitTimedOut] = useState(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const installed = useInstalledVersion();
+  // Only the Android app, only when the offered version is newer than this phone's, and only with a link that works.
+  const offerUpdate = settings.updateDialogEnabled && /^https:\/\//i.test(settings.updateUrl) && Boolean(installed) && isNewer(settings.updateVersion, installed);
   const [bannerDismissed, setBannerDismissed] = useState(true);
   const isAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
 
@@ -103,14 +107,14 @@ export function AppControlGate({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {settings.updateDialogEnabled && !updateDismissed && !isAdmin && (
+      {offerUpdate && !updateDismissed && !isAdmin && (
         <div className="fixed inset-0 z-[95] grid place-items-center bg-slate-950/55 p-5 backdrop-blur-sm">
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-sm rounded-[2rem] bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Download className="h-7 w-7" /></div><button onClick={() => setUpdateDismissed(true)} className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100"><X className="h-4 w-4" /></button></div>
             <p className="mt-5 text-xs font-black uppercase tracking-wider text-brand-600">Version {settings.updateVersion}</p>
             <h2 className="mt-1 text-xl font-black text-slate-900">{settings.updateTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">{settings.updateMessage}</p>
-            <div className="mt-6 grid grid-cols-2 gap-3"><button onClick={() => setUpdateDismissed(true)} className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700">Later</button><button onClick={() => settings.updateUrl && window.open(settings.updateUrl, "_blank")} className="rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white">Update App</button></div>
+            <div className="mt-6 grid grid-cols-2 gap-3"><button onClick={() => setUpdateDismissed(true)} className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700">Later</button><button onClick={() => openOutside(settings.updateUrl)} className="rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white">Update App</button></div>
           </motion.div>
         </div>
       )}

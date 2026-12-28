@@ -484,7 +484,7 @@ class StorageError extends Error {
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" };
 
 /** One-time link so the browser uploads straight to Supabase Storage; the secret key stays on the server. */
-const signStorageUpload = async (bucket: "notes-pdfs" | "images", path: string) => {
+const signStorageUpload = async (bucket: "notes-pdfs" | "images" | "app-releases", path: string) => {
   const url = supabaseProjectUrl();
   const key = env("SUPABASE_SERVICE_ROLE_KEY") || env("SUPABASE_SECRET_KEY");
   if (!url || !key) throw new StorageError("File storage is not set up yet. Add SUPABASE_SERVICE_ROLE_KEY to the server settings, then redeploy.", true);
@@ -1099,6 +1099,12 @@ export const createApiApp = async () => {
     const base = String(req.body?.fileName || "notes").replace(/\.pdf$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "notes";
     const path = `notes/${Date.now()}-${randomUUID().slice(0, 8)}-${base}.pdf`;
     res.json(await signStorageUpload("notes-pdfs", path));
+  }));
+
+  app.post("/api/apk-upload-url", requireAdmin, asyncHandler(async (req, res) => {
+    const version = text(req.body?.version, 20);
+    if (!/^\d+(\.\d+)*$/.test(version)) { res.status(400).json({ success: false, message: "The version must look like 1.0.4" }); return; }
+    res.json(await signStorageUpload("app-releases", `cee-wala-dai-${version}-${Date.now()}.apk`));
   }));
 
   app.post("/api/image-upload-url", requireAdmin, asyncHandler(async (req, res) => {
