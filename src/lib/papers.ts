@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiUrl } from "@/lib/apiClient";
+import { keepFresh } from "@/lib/remoteSettings";
 
 /** A question paper or note as a PDF, uploaded in Admin → Past Papers. */
 export interface Paper {
@@ -37,10 +38,15 @@ export function refreshPapers(): Promise<void> {
   return inflight;
 }
 
+let stopFresh: (() => void) | null = null;
+
 function subscribe(l: () => void) {
   listeners.add(l);
-  if (!state.loaded && !inflight) void refreshPapers();
-  return () => { listeners.delete(l); };
+  stopFresh ??= keepFresh(refreshPapers);
+  return () => {
+    listeners.delete(l);
+    if (!listeners.size) { stopFresh?.(); stopFresh = null; }
+  };
 }
 
 /** Published papers, newest title first. */

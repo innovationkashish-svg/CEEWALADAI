@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, Eye, EyeOff, ImagePlus, Loader2, MessageCircle, RefreshCw, Send, Trash2, VenetianMask, X } from "lucide-react";
 import { toast } from "sonner";
 import { adminApiRequest } from "@/lib/adminPush";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { uploadAdminImage } from "@/lib/uploads";
 import { timeAgo, type CommunityPost } from "@/lib/community";
 
 type Filter = "all" | "unanswered" | "hidden";
@@ -141,7 +141,7 @@ function Announcement({ onPosted }: { onPosted: () => void }) {
     if (!body.trim() && !file) return;
     setBusy(true);
     try {
-      const imageUrl = file ? (await uploadToCloudinary(file, { folder: "community", resourceType: "image" })).secure_url : null;
+      const imageUrl = file ? await uploadAdminImage(file, "community") : null;
       await adminApiRequest("/api/community-admin-post", { body: body.trim(), imageUrl });
       setBody(""); setFile(null);
       toast.success("Announcement posted");

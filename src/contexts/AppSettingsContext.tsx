@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { fetchRemoteSettings, keepFresh } from "@/lib/remoteSettings";
 import { saveAppSetting } from "@/lib/adminPush";
 
 export interface AppSettings {
@@ -52,9 +52,11 @@ function readLocal(): AppSettings {
 }
 
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(readLocal);
   const [isLoading, setIsLoading] = useState(true);
-  const [remoteLoaded, setRemoteLoaded] = useState(!isSupabaseConfigured || !supabase);
+  const [remoteLoaded, setRemoteLoaded] = useState(false);
+  // Counts saves, so a slow read that started before a save can't undo it on screen.
+  const saves = useRef(0);
 
   useEffect(() => {
     const sync = () => setSettings(readLocal());
@@ -68,47 +70,37 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The server's copy is the truth: a setting the admin never saved uses its default.
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    const client = supabase;
     let active = true;
-    const loadRemote = async () => {
-      const { data, error } = await client.from("app_settings").select("value").eq("key", REMOTE_KEY).maybeSingle();
-      if (!active) return;
-      if (error || !data?.value) { setRemoteLoaded(true); return; }
-      let remoteValue: Partial<AppSettings>;
-      try { remoteValue = typeof data.value === "string" ? JSON.parse(data.value) : data.value as Partial<AppSettings>; } catch { return; }
-      if (!remoteValue || typeof remoteValue !== "object" || Array.isArray(remoteValue)) return;
-      const merged = { ...readLocal(), ...remoteValue };
-      setSettings(merged);
-      setRemoteLoaded(true);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+    const load = async () => {
+      const savesAtStart = saves.current;
+      try {
+        const remote = (await fetchRemoteSettings()).app_control;
+        if (!active || saves.current !== savesAtStart) return;
+        const next: AppSettings = { ...DEFAULT_APP_SETTINGS, ...(remote as Partial<AppSettings> | undefined) };
+        setSettings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage full */ }
+      } catch { /* offline: keep the last known settings */ }
+      if (active) setRemoteLoaded(true);
     };
-    void loadRemote();
-    const poll = window.setInterval(loadRemote, 60_000);
-    const onVisible = () => { if (!document.hidden) void loadRemote(); };
-    document.addEventListener("visibilitychange", onVisible);
-    const channel = client.channel("app-control-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "app_settings", filter: `key=eq.${REMOTE_KEY}` }, () => void loadRemote())
-      .subscribe();
-    return () => { active = false; window.clearInterval(poll); document.removeEventListener("visibilitychange", onVisible); void client.removeChannel(channel); };
+    const stop = keepFresh(load);
+    return () => { active = false; stop(); };
   }, []);
 
-  const saveSettings = async (next: AppSettings) => {
-    setSettings(next);
+  /** Saves for every student. Throws, and changes nothing here, when the server did not accept it. */
+  const saveSettings = useCallback(async (next: AppSettings) => {
+    saves.current += 1;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      await saveAppSetting(REMOTE_KEY, next);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "QuotaExceededError") {
-        throw new Error("Image is too large. Please upload a smaller image or use an image URL.");
-      }
-      throw error;
+      throw new Error(`Not saved: ${error instanceof Error ? error.message : "the server could not be reached"}`);
+    } finally {
+      saves.current += 1;
     }
-    window.dispatchEvent(new CustomEvent("appSettingsChanged", { detail: next }));
-    if (isSupabaseConfigured && supabase) {
-      await saveAppSetting(REMOTE_KEY, next).catch((error) => { throw new Error(`Could not sync app control: ${error.message}`); });
-    }
-  };
+    setSettings(next);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage full */ }
+  }, []);
 
   return <AppSettingsContext.Provider value={{ settings, isLoading, remoteLoaded, saveSettings }}>{children}</AppSettingsContext.Provider>;
 }

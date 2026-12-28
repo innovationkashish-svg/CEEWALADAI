@@ -18,7 +18,7 @@ Reply with only the LaTeX.
 
 /**
  * Drop / paste a LaTeX paper → questions with options, answers, solutions, math and images.
- * Base64 images are uploaded to Cloudinary before `onImport`, so each one is a short link placed
+ * Base64 images are uploaded to storage before `onImport`, so each one is a short link placed
  * at exactly the spot it was written.
  */
 export function LatexQuizImport({

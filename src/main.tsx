@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from '@tanstack/react-router';
 import { getRouter } from './router';
+import { Capacitor } from '@capacitor/core';
 import '@/styles.css';
 import { enableInstantAppUpdates } from '@/lib/instantUpdate';
 import { installStudentAuthFetch } from '@/lib/studentAuth';
@@ -43,7 +44,9 @@ createRoot(rootElement).render(
   </StrictMode>,
 );
 
-enableInstantAppUpdates();
+// The Android app carries its own files, so it updates by installing a new version.
+const isNativeApp = Capacitor.isNativePlatform();
+if (!isNativeApp) enableInstantAppUpdates();
 
 // Service worker and Capacitor initialization
 setTimeout(() => {
@@ -52,9 +55,10 @@ setTimeout(() => {
 
 const isLocalDevHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
-// Offline support: the service worker caches the app shell so the app (website and Android app)
-// opens without internet and downloaded PDFs can be read. Skipped for the local dev server.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Offline support: the service worker caches the app shell so the app 
+// opens without internet and downloaded PDFs can be read. Skipped for the local dev server,
+// and in the Android app, where every file is already on the phone.
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativeApp) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
       .then(() => navigator.serviceWorker.ready)

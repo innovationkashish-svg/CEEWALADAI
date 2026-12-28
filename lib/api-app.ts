@@ -7,10 +7,16 @@ import { execute, initDatabase, queryOne, queryRows } from "./db.js";
 
 const env = (name: string) => process.env[name]?.trim() || "";
 
-const CLOUDINARY_CONFIG = {
-  cloudName: env("CLOUDINARY_CLOUD_NAME"),
-  apiKey: env("CLOUDINARY_API_KEY"),
-  apiSecret: env("CLOUDINARY_API_SECRET"),
+/** Supabase project address. The pooler's user name carries the project id, so it needs no setting of its own. */
+const supabaseProjectUrl = () => {
+  const set = env("SUPABASE_URL") || env("VITE_SUPABASE_URL");
+  if (set) return set.replace(/\/+$/, "");
+  try {
+    const db = new URL(env("SUPABASE_DB_URL") || env("DATABASE_URL"));
+    const id = /^postgres\.([a-z0-9]+)$/.exec(decodeURIComponent(db.username))?.[1]
+      ?? /^db\.([a-z0-9]+)\.supabase\.co$/.exec(db.hostname)?.[1];
+    return id ? `https://${id}.supabase.co` : "";
+  } catch { return ""; }
 };
 /** The admin panel's only account. Its password is checked here and never ships in the app. */
 const ADMIN_USERNAME = "ceeadmin";
@@ -472,22 +478,31 @@ const normalizeUser = (user: DbUser) => ({
   lastLogin: user.last_login ? new Date(user.last_login).toISOString() : "",
 });
 
-const assertCloudinaryConfigured = () => {
-  if (!CLOUDINARY_CONFIG.cloudName || !CLOUDINARY_CONFIG.apiKey || !CLOUDINARY_CONFIG.apiSecret) {
-    throw new Error("Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.");
+class StorageError extends Error {
+  constructor(message: string, readonly notSetUp = false) { super(message); }
+}
+const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" };
+
+/** One-time link so the browser uploads straight to Supabase Storage; the secret key stays on the server. */
+const signStorageUpload = async (bucket: "notes-pdfs" | "images", path: string) => {
+  const url = supabaseProjectUrl();
+  const key = env("SUPABASE_SERVICE_ROLE_KEY") || env("SUPABASE_SECRET_KEY");
+  if (!url || !key) throw new StorageError("File storage is not set up yet. Add SUPABASE_SERVICE_ROLE_KEY to the server settings, then redeploy.", true);
+  const response = await fetch(`${url}/storage/v1/object/upload/sign/${bucket}/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  const data = await response.json().catch(() => ({})) as { url?: string; message?: string };
+  if (!response.ok || !data.url) {
+    console.error("Storage refused the upload link", response.status, data.message);
+    throw new StorageError(`Storage refused the upload: ${data.message || `error ${response.status}`}`);
   }
+  return { success: true, uploadUrl: `${url}/storage/v1${data.url}`, publicUrl: `${url}/storage/v1/object/public/${bucket}/${path}` };
 };
-/** Signs a browser upload, so the Cloudinary secret stays on the server. */
-const signCloudinaryUpload = (extra: Record<string, string>) => {
-  assertCloudinaryConfigured();
-  const params: Record<string, string> = {
-    timestamp: String(Math.floor(Date.now() / 1000)),
-    upload_preset: env("CLOUDINARY_UPLOAD_PRESET") || "ml_default",
-    ...extra,
-  };
-  const toSign = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join("&");
-  const signature = createHash("sha1").update(`${toSign}${CLOUDINARY_CONFIG.apiSecret}`).digest("hex");
-  return { success: true, cloudName: CLOUDINARY_CONFIG.cloudName, apiKey: CLOUDINARY_CONFIG.apiKey, signature, params };
+const imagePath = (folder: string, contentType: unknown) => {
+  const type = String(contentType || "");
+  return Object.hasOwn(IMAGE_TYPES, type) ? `${folder}/${Date.now()}-${randomUUID()}.${IMAGE_TYPES[type]}` : "";
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -1079,39 +1094,32 @@ export const createApiApp = async () => {
   // One-time upload link for a note PDF in Supabase Storage (bucket "notes-pdfs").
   // The browser uploads straight to Supabase, so big PDFs don't pass through this function.
   app.post("/api/pdf-upload-url", requireAdmin, asyncHandler(async (req, res) => {
-    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
-    const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "").trim();
-    if (!supabaseUrl || !serviceKey) { res.status(503).json({ success: false, message: "PDF storage is not configured" }); return; }
     const size = Number(req.body?.size || 0);
     if (size > 50 * 1024 * 1024) { res.status(400).json({ success: false, message: "PDF is larger than 50 MB" }); return; }
     const base = String(req.body?.fileName || "notes").replace(/\.pdf$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "notes";
     const path = `notes/${Date.now()}-${randomUUID().slice(0, 8)}-${base}.pdf`;
-    const response = await fetch(`${supabaseUrl}/storage/v1/object/upload/sign/notes-pdfs/${path}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
-      body: "{}",
-    });
-    const data = await response.json().catch(() => ({})) as { url?: string; message?: string };
-    if (!response.ok || !data.url) { res.status(502).json({ success: false, message: data.message || "Could not prepare the upload" }); return; }
-    res.json({
-      success: true,
-      uploadUrl: `${supabaseUrl}/storage/v1${data.url}`,
-      publicUrl: `${supabaseUrl}/storage/v1/object/public/notes-pdfs/${path}`,
-    });
+    res.json(await signStorageUpload("notes-pdfs", path));
   }));
 
-  app.post("/api/cloudinary-sign", requireAdmin, asyncHandler(async (req, res) => {
-    const clean = (value: unknown, max: number) => String(value || "").trim().replace(/[^\w\-/,. ]/g, "").slice(0, max);
-    const extra: Record<string, string> = {};
-    for (const [key, max] of [["folder", 120], ["tags", 300], ["transformation", 300]] as const) {
-      const value = clean(req.body?.[key], max);
-      if (value) extra[key] = value;
-    }
-    res.json(signCloudinaryUpload(extra));
+  app.post("/api/image-upload-url", requireAdmin, asyncHandler(async (req, res) => {
+    const path = imagePath(pick(req.body?.folder, ["community", "splash", "quiz"] as const, "community"), req.body?.contentType);
+    if (!path) { res.status(400).json({ success: false, message: "Use a JPG, PNG, WebP, GIF or SVG picture" }); return; }
+    res.json(await signStorageUpload("images", path));
   }));
 
-  // The public Supabase key can only read app_settings; admin writes go through here.
   const ADMIN_WRITABLE_SETTINGS = new Set(["app_control", "notification_broadcast", "cee_battle_pool"]);
+
+  // Admin choices every student's app reads (website and Android). Nothing private is stored here.
+  app.get("/api/app-settings", asyncHandler(async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const rows = await queryRows("SELECT key, value FROM app_settings WHERE key = ANY(?::text[])", [[...ADMIN_WRITABLE_SETTINGS]]);
+    const settings: Record<string, unknown> = {};
+    for (const row of rows) {
+      try { settings[String(row.key)] = JSON.parse(String(row.value)); } catch { /* skip a damaged row */ }
+    }
+    res.json({ success: true, settings });
+  }));
+
   app.post("/api/app-setting", requireAdmin, asyncHandler(async (req, res) => {
     const key = String(req.body?.key || "");
     const value = req.body?.value;
@@ -1322,8 +1330,8 @@ export const createApiApp = async () => {
   const communityImage = (value: unknown) => {
     const url = String(value ?? "").trim();
     if (!url) return null;
-    const cloud = CLOUDINARY_CONFIG.cloudName;
-    return cloud && url.startsWith(`https://res.cloudinary.com/${cloud}/image/upload/`) && url.length < 600 ? url : undefined;
+    const base = supabaseProjectUrl();
+    return base && url.startsWith(`${base}/storage/v1/object/public/images/community/`) && url.length < 600 ? url : undefined;
   };
   const authorOf = (row: Record<string, unknown>, viewerId: string, forAdmin = false) => {
     if (row.is_admin) return { name: "CEE Wala Dai", avatar: null, isAdmin: true, isAnonymous: false, isMe: false };
@@ -1392,17 +1400,30 @@ export const createApiApp = async () => {
     res.json({ success: true, posts, hasMore: posts.length === COMMUNITY_PAGE });
   }));
 
+  /** Upload link for a signed-in student's photo. Setup details are for the admin, not for students. */
+  const sendStudentUploadLink = async (req: Request, res: Response, folder: "community" | "profiles") => {
+    const path = req.body?.contentType === "image/svg+xml" ? "" : imagePath(folder, req.body?.contentType);
+    if (!path) { res.status(400).json({ success: false, message: "Please choose a JPG or PNG photo." }); return; }
+    try {
+      res.json(await signStorageUpload("images", path));
+    } catch (error) {
+      if (!(error instanceof StorageError)) throw error;
+      console.error(error.message);
+      res.status(503).json({ success: false, message: folder === "community" ? "Photos can't be added right now. You can still post without one." : "Photos can't be changed right now. Please try again later." });
+    }
+  };
+
   app.post("/api/community-upload-sign", asyncHandler(async (req, res) => {
     const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
     if (!user) { res.status(403).json({ success: false, message: "Please log in again to post." }); return; }
-    res.json(signCloudinaryUpload({ folder: "community" }));
+    await sendStudentUploadLink(req, res, "community");
   }));
 
   // Profile photo upload for the signed-in student (the token check runs in requireStudentForClaimedUser).
   app.post("/api/profile-upload-sign", asyncHandler(async (req, res) => {
     const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
     if (!user) { res.status(403).json({ success: false, message: "Please log in again to change your photo." }); return; }
-    res.json(signCloudinaryUpload({ folder: "profiles" }));
+    await sendStudentUploadLink(req, res, "profiles");
   }));
 
   app.post("/api/community-posts", asyncHandler(async (req, res) => {
@@ -1473,7 +1494,7 @@ export const createApiApp = async () => {
   app.post("/api/community-admin-post", requireAdmin, asyncHandler(async (req, res) => {
     const body = cleanBody(req.body?.body, 4000);
     const imageUrl = communityImage(req.body?.imageUrl);
-    if (imageUrl === undefined) { res.status(400).json({ success: false, message: "Image must be uploaded to Cloudinary." }); return; }
+    if (imageUrl === undefined) { res.status(400).json({ success: false, message: "That image couldn't be used. Please upload it again." }); return; }
     if (!body && !imageUrl) { res.status(400).json({ success: false, message: "Write something first." }); return; }
     await execute("INSERT INTO community_posts (is_admin, body, image_url) VALUES (TRUE, ?, ?)", [body, imageUrl]);
     res.json({ success: true });
@@ -1499,6 +1520,11 @@ export const createApiApp = async () => {
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof EmailDeliveryError) {
       res.status(503).json({ success: false, emailFailed: true, message: error.message });
+      return;
+    }
+    // Only admins reach this: student uploads answer for themselves.
+    if (error instanceof StorageError) {
+      res.status(error.notSetUp ? 503 : 502).json({ success: false, message: error.message });
       return;
     }
     console.error(error);

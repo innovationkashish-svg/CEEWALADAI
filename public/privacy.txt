@@ -22,8 +22,7 @@ To sign you in, show your progress and the leaderboard, run the community, send 
 you allow, and stop accounts being shared or abused. We do not sell your data or show ads.
 
 3. WHO PROCESSES IT
-Our hosting and database (Vercel, Supabase), photo storage (Cloudinary), Google sign-in and Firebase
-notifications, and our email provider for password resets. Their servers may be outside Nepal.
+Our hosting (Vercel), database and photo storage (Supabase), Google sign-in and Firebase notifications, and our email provider for password resets. Their servers may be outside Nepal.
 
 4. YOUR CHOICES
 You can change your name, photo and password in the app. To get a copy of your data or delete your

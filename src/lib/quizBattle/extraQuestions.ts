@@ -5,13 +5,13 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { refreshInstituteTests, type InstituteTest } from "@/lib/instituteTests";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchRemoteSettings } from "@/lib/remoteSettings";
 import { getQuestion, setCeeBattleExclusions, setExtraBattleQuestions, type ExtraBattleQuestion } from "./questions";
 
 const INSTITUTE_CACHE = "ceewala_institute_tests_v1";
 const POOL_CACHE = "ceewala_cee_battle_pool_v1";
 /** app_settings key holding the admin's CEE Battle question choice. */
-export const CEE_BATTLE_POOL_KEY = "cee_battle_pool";
+const CEE_BATTLE_POOL_KEY = "cee_battle_pool";
 export interface CeeBattlePool { off: string[] }
 let pool: CeeBattlePool = { off: [] };
 
@@ -61,10 +61,8 @@ export function applyCeeBattlePool(next: CeeBattlePool) {
 export function currentCeeBattlePool(): CeeBattlePool { return { off: [...pool.off] }; }
 
 async function loadPool() {
-  if (!isSupabaseConfigured || !supabase) return;
-  const { data, error } = await supabase.from("app_settings").select("value").eq("key", CEE_BATTLE_POOL_KEY).maybeSingle();
-  if (error) return;
-  const next = parsePool(data?.value) ?? { off: [] };
+  const settings = await fetchRemoteSettings();
+  const next = parsePool(settings[CEE_BATTLE_POOL_KEY]) ?? { off: [] };
   pool = next;
   try { localStorage.setItem(POOL_CACHE, JSON.stringify(next)); } catch { /* ignore */ }
 }

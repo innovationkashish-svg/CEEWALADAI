@@ -166,6 +166,10 @@ DO $$ BEGIN
   -- Public bucket for past-paper PDFs; uploads need a link signed by the server.
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'storage' AND table_name = 'buckets') THEN
     INSERT INTO storage.buckets (id, name, public) VALUES ('notes-pdfs', 'notes-pdfs', true) ON CONFLICT (id) DO NOTHING;
+    -- Photos: community posts, profiles, splash screen and quiz pictures.
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('images', 'images', true, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'])
+    ON CONFLICT (id) DO NOTHING;
   END IF;
 END $$;
 `;

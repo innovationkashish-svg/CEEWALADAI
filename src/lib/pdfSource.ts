@@ -1,5 +1,5 @@
 /**
- * Turns whatever the admin attached to a note (Cloudinary URL, Google Drive share link,
+ * Turns whatever the admin attached to a note (uploaded PDF, Google Drive share link,
  * plain PDF link or a data: URL) into the actual PDF bytes, so the app can show it in its
  * own viewer and keep it for offline use.
  */

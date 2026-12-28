@@ -1,6 +1,7 @@
 /** Community feed client: posts, likes, comments, photo upload. */
 import { apiUrl } from "@/lib/apiClient";
 import { deviceId } from "@/lib/deviceId";
+import { uploadImage, type UploadLink } from "@/lib/uploads";
 
 export interface CommunityAuthor { name: string; avatar: string | null; isAdmin: boolean; isAnonymous: boolean; isMe: boolean }
 export interface CommunityComment { id: string; body: string; createdAt: string; author: CommunityAuthor }
@@ -61,16 +62,7 @@ async function shrink(file: File): Promise<Blob> {
 export async function uploadCommunityImage(userId: string, file: File): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Please choose a photo.");
   if (file.size > 15 * 1024 * 1024) throw new Error("Photo is too large (max 15 MB).");
-  const signed = await post<{ cloudName: string; apiKey: string; signature: string; params: Record<string, string> }>("/api/community-upload-sign", userId, {});
-  const form = new FormData();
-  form.append("file", await shrink(file));
-  form.append("api_key", signed.apiKey);
-  form.append("signature", signed.signature);
-  for (const [k, v] of Object.entries(signed.params)) form.append(k, v);
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: "POST", body: form });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.secure_url) throw new Error(data?.error?.message || "Photo upload failed. Please try again.");
-  return String(data.secure_url);
+  return uploadImage(await shrink(file), (contentType) => post<UploadLink>("/api/community-upload-sign", userId, { contentType }));
 }
 
 export function timeAgo(iso: string) {
@@ -88,16 +80,7 @@ export function timeAgo(iso: string) {
 export async function uploadProfilePhoto(userId: string, file: File): Promise<string> {
   if (!file.type.startsWith("image/") && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) throw new Error("Please choose a photo.");
   if (file.size > 20 * 1024 * 1024) throw new Error("Photo is too large (max 20 MB).");
-  const signed = await post<{ cloudName: string; apiKey: string; signature: string; params: Record<string, string> }>("/api/profile-upload-sign", userId, {});
-  const form = new FormData();
-  form.append("file", await squareAvatar(file));
-  form.append("api_key", signed.apiKey);
-  form.append("signature", signed.signature);
-  for (const [k, v] of Object.entries(signed.params)) form.append(k, v);
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: "POST", body: form });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.secure_url) throw new Error(data?.error?.message || "Photo upload failed. Please try again.");
-  return String(data.secure_url);
+  return uploadImage(await squareAvatar(file), (contentType) => post<UploadLink>("/api/profile-upload-sign", userId, { contentType }));
 }
 
 /** Centre-crop to a 512×512 JPEG so camera photos upload fast and look right in the round avatar. */

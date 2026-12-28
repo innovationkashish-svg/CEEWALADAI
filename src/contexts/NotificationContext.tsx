@@ -11,7 +11,7 @@ import {
   useEffect, useCallback, type ReactNode,
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { fetchRemoteSettings, keepFresh } from "@/lib/remoteSettings";
 import { showTrayNotification } from "@/lib/nativeTray";
 
 /* ── Types ─────────────────────────────────────────────── */
@@ -90,13 +90,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  /* Load local history and receive safe public realtime broadcasts. */
+  /* Load local history and pick up the admin's latest announcement. */
   useEffect(() => {
     if (!user) { setNotifications([]); return; }
     const stored = lsLoad(user.id).filter(n => !n.id.startsWith("seed-"));
     setNotifications(stored.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()));
-    if (!isSupabaseConfigured || !supabase) return;
-    const client = supabase;
     const receive = (value: any) => {
       if (!value?.id || !value?.title || !value?.message) return;
       if (value.audience === "selected" && Array.isArray(value.selectedUserIds) && !value.selectedUserIds.map(String).includes(String(user.id))) return;
@@ -107,13 +105,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if ((window as any).Capacitor?.isNativePlatform?.()) void showTrayNotification({ id: item.id, title: item.title, body: item.body, link: item.link, imageUrl: value.imageUrl || undefined });
       else if ("Notification" in window && window.Notification.permission === "granted") new window.Notification(item.title, { body: item.body, icon: "/logo.png", badge: "/logo.png", data: { url: item.link || "/" } });
     };
-    const loadLatest = async () => {
-      const { data } = await client.from("app_settings").select("value").eq("key", "notification_broadcast").maybeSingle();
-      if (data?.value) { try { receive(typeof data.value === "string" ? JSON.parse(data.value) : data.value); } catch {} }
-    };
-    void loadLatest();
-    const channel = client.channel(`notification-broadcast-${user.id}`).on("postgres_changes", { event: "*", schema: "public", table: "app_settings", filter: "key=eq.notification_broadcast" }, (payload: any) => { try { const value = payload.new?.value; receive(typeof value === "string" ? JSON.parse(value) : value); } catch {} }).subscribe();
-    return () => { void client.removeChannel(channel); };
+    let active = true;
+    const stop = keepFresh(() =>
+      fetchRemoteSettings().then((s) => { if (active) receive(s.notification_broadcast); }).catch(() => { /* offline */ }));
+    return () => { active = false; stop(); };
   }, [user?.id]);
 
   /* Persist on change */

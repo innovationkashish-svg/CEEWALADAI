@@ -32,7 +32,7 @@ export function isServerToken(token: string | null | undefined): token is string
   return typeof token === "string" && token.startsWith(TOKEN_PREFIX);
 }
 
-/** Path of a request to our own API, or null for anything else (Google, Cloudinary, Supabase...). */
+/** Path of a request to our own API, or null for anything else (Google, Supabase...). */
 function ownApiPath(url: string): string | null {
   try {
     const parsed = new URL(url, window.location.href);

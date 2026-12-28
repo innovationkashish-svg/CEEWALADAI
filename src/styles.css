@@ -225,6 +225,8 @@ html {
 /* Minimal professional visual system */
 html {
   background: #F8F7FC;
+  /* The app has its own pull to refresh; without this the browser reloads the page as well. */
+  overscroll-behavior-y: contain;
 }
 
 body {

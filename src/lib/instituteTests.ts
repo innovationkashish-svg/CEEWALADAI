@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiUrl } from "@/lib/apiClient";
+import { keepFresh } from "@/lib/remoteSettings";
 import { registerTest, setTreeExtra, type CeeQuestion, type TreeQuestion } from "@/components/cee/catalog";
 import { classifyQuestion } from "@/components/cee/classify";
 import { moduleOf } from "@/components/cee/syllabus";
@@ -161,10 +162,21 @@ export function refreshInstituteTests() {
   return inflight;
 }
 
+let stopFresh: (() => void) | null = null;
+
+/** Not in the middle of a test: an edited paper must not swap the questions being answered. */
+const autoRefresh = () => {
+  if (state.loaded && new URLSearchParams(window.location.search).has("play")) return;
+  return refreshInstituteTests();
+};
+
 function subscribe(l: () => void) {
   listeners.add(l);
-  if (!state.loaded && !inflight) void refreshInstituteTests();
-  return () => listeners.delete(l);
+  stopFresh ??= keepFresh(autoRefresh);
+  return () => {
+    listeners.delete(l);
+    if (!listeners.size) { stopFresh?.(); stopFresh = null; }
+  };
 }
 
 /** Published institute tests (cached offline). Using it also makes their questions resolvable. */

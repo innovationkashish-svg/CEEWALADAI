@@ -1,9 +1,9 @@
 /**
- * Base64 images inside imported quiz questions are uploaded to Cloudinary before saving, and each
- * ![w=..](data:image/...) token is rewritten to ![w=..](https://res.cloudinary.com/...) at the same spot.
+ * Base64 images inside imported quiz questions are uploaded to storage before saving, and each
+ * ![w=..](data:image/...) token is rewritten to ![w=..](https://...) at the same spot.
  * This keeps the quiz bank small (it is sent to every student) and well under the server's text limits.
  */
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { uploadAdminImage } from "@/lib/uploads";
 
 type WithText = { q: string; options: string[]; explanation: string };
 
@@ -21,7 +21,7 @@ export function countDataImages(questions: WithText[]): number {
 /** True when any text still carries a base64 image (it must be uploaded before saving). */
 export const hasDataImage = (text: string) => /!\[[^\]]*\]\(\s*data:image\//.test(String(text || ""));
 
-/** Upload every base64 image and return the questions with Cloudinary links in their place. */
+/** Upload every base64 image and return the questions with links in their place. */
 export async function uploadQuizImages<T extends WithText>(
   questions: T[],
   onProgress?: (done: number, total: number) => void,
@@ -38,8 +38,7 @@ export async function uploadQuizImages<T extends WithText>(
       let lastError: unknown;
       for (let attempt = 0; attempt < 2 && !urls.has(data); attempt++) {
         try {
-          const res = await uploadToCloudinary(data, { folder: "quiz-images", resourceType: "image", tags: ["quiz"] });
-          urls.set(data, res.secure_url || res.url);
+          urls.set(data, await uploadAdminImage(data, "quiz"));
         } catch (error) {
           lastError = error;
         }

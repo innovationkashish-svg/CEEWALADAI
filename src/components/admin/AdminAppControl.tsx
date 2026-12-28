@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing, Image, RefreshCw, Save, Send, ShieldAlert } from "lucide-react";
 import { useAppSettings, type AppSettings } from "@/contexts/AppSettingsContext";
 import { toast } from "sonner";
-import { CloudinaryUploader } from "@/components/common/CloudinaryUploader";
-import { supabase } from "@/lib/supabase";
+import { ImageUploader } from "@/components/common/ImageUploader";
 import { saveAppSetting, sendBackgroundPush } from "@/lib/adminPush";
 
 
@@ -27,6 +26,8 @@ export function AdminAppControl() {
   const [form, setForm] = useState(settings);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const dirtyRef = useRef(false);
+  const formRef = useRef(form);
+  formRef.current = form;
   useEffect(() => { if (!dirtyRef.current) setForm(settings); }, [settings]);
 
   const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
@@ -41,6 +42,7 @@ export function AdminAppControl() {
       setSaveState("saving");
       try {
         await saveSettings(form);
+        if (formRef.current !== form) return; // typed more meanwhile: that change saves next
         dirtyRef.current = false;
         setSaveState("saved");
         window.setTimeout(() => setSaveState("idle"), 1500);
@@ -57,23 +59,25 @@ export function AdminAppControl() {
     const activeForm = { ...form, pushBannerEnabled: true };
     setForm(activeForm);
     dirtyRef.current = false;
-    await saveSettings(activeForm);
-    const notificationId = `push_${Date.now()}`;
-    if (supabase) {
+    try {
+      await saveSettings(activeForm);
+      const notificationId = `push_${Date.now()}`;
       const event = { id: notificationId, title: form.pushTitle.trim(), message: form.pushMessage.trim(), type: "system", link: form.pushActionUrl || "/", imageUrl: form.pushImage || "", audience: "all", sentAt: new Date().toISOString() };
-      await saveAppSetting("notification_broadcast", event).catch((error) => { throw new Error(`Could not send notification: ${error.message}`); });
+      await saveAppSetting("notification_broadcast", event);
+      const delivery = await sendBackgroundPush({ title: event.title, body: event.message, imageUrl: form.pushImage?.trim() || undefined, audience: "all", screen: form.pushActionUrl || "home", notificationId });
+      toast.success(delivery?.message || "Notification sent");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send the notification");
     }
-    const delivery = await sendBackgroundPush({ title: form.pushTitle.trim(), body: form.pushMessage.trim(), imageUrl: form.pushImage?.trim() || undefined, audience: "all", screen: form.pushActionUrl || "home", notificationId });
-    toast.success(`Push sent to ${delivery?.notification?.sentCount ?? 0} device(s)`);
   };
 
 
 
   return (
     <section className="space-y-4 rounded-3xl border border-brand-100 bg-gradient-to-br from-white to-brand-50/60 p-5 shadow-card">
-      <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-brand-700">Applies to every student right away</p><h2 className="mt-1 text-xl font-black">App settings</h2><p className="mt-1 text-xs text-slate-500">Changes save by themselves after a short pause.</p></div><span className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-black ${saveState === "saving" ? "bg-amber-100 text-amber-700" : saveState === "saved" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : "Auto-save"}</span></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-brand-700">Reaches every student within a minute</p><h2 className="mt-1 text-xl font-black">App settings</h2><p className="mt-1 text-xs text-slate-500">Changes save by themselves after a short pause.</p></div><span className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-black ${saveState === "saving" ? "bg-amber-100 text-amber-700" : saveState === "saved" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : "Auto-save"}</span></div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 flex items-center gap-2 font-black"><Image className="h-5 w-5 text-brand-600" /> Splash Screen</h3><div className="space-y-3"><SettingsToggle label="Enable splash screen" value={form.splashEnabled} onChange={v => void update("splashEnabled", v)} /><CloudinaryUploader value={form.splashImage} onChange={url => void update("splashImage", url)} folder="cee_wala_dai/splash" accept="image" label="Full-screen splash image" placeholder="https://..." /><p className="text-[11px] leading-5 text-slate-500">Recommended portrait size: 1080 x 1920 px. The image fills the complete screen on every user device.</p>{form.splashImage && <div className="mx-auto aspect-[9/16] max-h-80 overflow-hidden rounded-2xl border-4 border-slate-900 bg-white shadow-lg"><img src={form.splashImage} alt="Splash preview" className="h-full w-full object-cover" /></div>}</div></div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 flex items-center gap-2 font-black"><Image className="h-5 w-5 text-brand-600" /> Splash Screen</h3><div className="space-y-3"><SettingsToggle label="Enable splash screen" value={form.splashEnabled} onChange={v => void update("splashEnabled", v)} /><ImageUploader value={form.splashImage} onChange={url => update("splashImage", url)} folder="splash" label="Full-screen splash image" /><p className="text-[11px] leading-5 text-slate-500">Recommended portrait size: 1080 x 1920 px. The image fills the complete screen on every user device.</p>{form.splashImage && <div className="mx-auto aspect-[9/16] max-h-80 overflow-hidden rounded-2xl border-4 border-slate-900 bg-white shadow-lg"><img src={form.splashImage} alt="Splash preview" className="h-full w-full object-cover" /></div>}</div></div>
 
       <div className="rounded-2xl border border-brand-200 bg-white p-4"><h3 className="mb-3 flex items-center gap-2 font-black"><ShieldAlert className="h-5 w-5 text-brand-600" /> Content Protection</h3><SettingsToggle label="Block screenshots & screen recording in Android app" value={form.preventScreenshots} onChange={v => void update("preventScreenshots", v)} /><p className="mt-2 text-[11px] leading-5 text-slate-500">Uses Android secure-window protection. Browsers cannot reliably block operating-system screenshots.</p></div>
 

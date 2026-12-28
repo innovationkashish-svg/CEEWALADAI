@@ -1,6 +1,7 @@
 import { createContext, useEffect, useState, type ReactNode } from "react";
 import type { AuthContextType, AuthUser, Result, SignupData } from "./auth.types";
 import { apiUrl } from "@/lib/apiClient";
+import { onRefresh } from "@/lib/refresh";
 import { adoptGuestProgress } from "@/lib/ceeStats";
 import { deviceId, deviceLabel } from "@/lib/deviceId";
 import { isServerToken, SESSION_EXPIRED_EVENT, STUDENT_TOKEN_KEY } from "@/lib/studentAuth";
@@ -100,10 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (JSON.stringify(fresh) !== JSON.stringify(user)) persist(fresh, token);
     };
     void check();
+    const stopPull = onRefresh(check);
     const timer = window.setInterval(() => void check(), 60_000);
     const onVisible = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { cancelled = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { cancelled = true; stopPull(); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [user, token]);
 
   const startVerifiedSession = (remote: Record<string, any>, sessionToken?: string) => {

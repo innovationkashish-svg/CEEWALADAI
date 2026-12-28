@@ -29,7 +29,8 @@ export function AppControlGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (splashStarted.current) return;
     if (isAdmin || isDesktopViewport) { splashStarted.current = true; setSplashPhase("done"); return; }
-    if (!remoteLoaded && !waitTimedOut) return;
+    // Only wait for the server when there was a splash last time; otherwise open straight away.
+    if (!remoteLoaded && !waitTimedOut && settings.splashEnabled && settings.splashImage?.trim()) return;
     splashStarted.current = true;
     const image = settings.splashImage?.trim();
     if (!settings.splashEnabled || !image) { setSplashPhase("done"); return; }

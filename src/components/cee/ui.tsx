@@ -8,6 +8,7 @@ import { useNotifications } from "@/contexts/NotificationContext";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
 import { fetchLeaderboard, type Leader, type Leaderboard as LeaderboardData } from "@/lib/ceeStats";
 import { useBackHandler } from "@/components/BackButtonManager";
+import { useOnRefresh } from "@/lib/refresh";
 
 export type CeeTab = "home" | "tests" | "performance" | "contact";
 export interface CeeSearch {
@@ -29,7 +30,7 @@ export function useCeeNav() {
   const router = useRouter();
   const go = (search: CeeSearch, replace = false) => navigate({ to: "/", search: search as never, replace });
   const back = (fallback: CeeSearch) => {
-    if (typeof window !== "undefined" && window.history.length > 1) router.history.back();
+    if (router.history.canGoBack()) router.history.back();
     else go(fallback, true);
   };
   return { go, back };
@@ -215,6 +216,8 @@ export function useLeaderboard(range: "week" | "all", limit: number) {
       .catch(() => alive && setState({ data: null, error: true, loading: false }));
     return () => { alive = false; };
   }, [user?.id, range, limit]);
+  // Pull to refresh: a failed reload keeps the board that is already showing.
+  useOnRefresh(() => fetchLeaderboard(user?.id ?? "guest", range, limit).then((data) => setState({ data, error: false, loading: false })));
   return state;
 }
 

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeft, FileText, HardDrive, Loader2, Trash2, WifiOff } from "lucide-react";
@@ -16,6 +16,10 @@ export const Route = createFileRoute("/downloads")({
 function DownloadsPage() {
   const { items, loaded } = useOfflinePdfs();
   const online = useOnline();
+  const navigate = useNavigate();
+  const router = useRouter();
+  /** To the screen they came from (Profile or Past papers). Opening papers here would loop between the two. */
+  const goBack = () => { if (router.history.canGoBack()) router.history.back(); else void navigate({ to: "/profile", replace: true }); };
   const reader = usePdfReader();
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
 
@@ -35,7 +39,7 @@ function DownloadsPage() {
     <AppShell>
       <div>
         <div className="mb-5 flex items-center gap-3">
-          <Link to="/" search={{ view: "papers" }} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full border border-border/60 bg-card shadow-sm"><ArrowLeft className="h-4 w-4" /></Link>
+          <button onClick={goBack} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full border border-border/60 bg-card shadow-sm"><ArrowLeft className="h-4 w-4" /></button>
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-extrabold text-foreground md:text-2xl">Downloads</h1>
             <p className="text-xs text-muted-foreground">PDFs saved on this device. They open without internet.</p>
@@ -63,7 +67,7 @@ function DownloadsPage() {
             <FileText className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <p className="mt-3 text-sm font-bold text-foreground">No downloads yet</p>
             <p className="mt-1 text-xs text-muted-foreground">Open a paper and tap “Download offline” to read it without internet.</p>
-            {online && <Link to="/" search={{ view: "papers" }} className="mt-4 inline-block rounded-2xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white">Browse past papers</Link>}
+            {online && <Link to="/" search={{ view: "papers" }} replace className="mt-4 inline-block rounded-2xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white">Browse past papers</Link>}
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">

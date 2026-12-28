@@ -7,6 +7,7 @@ import { SignInPrompt } from "@/components/SignInPrompt";
 import { AppShell } from "@/components/AppShell";
 import { useBackHandler } from "@/components/BackButtonManager";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOnRefresh } from "@/lib/refresh";
 import {
   addComment, createPost, deleteMine, fetchFeed, timeAgo, toggleLike, uploadCommunityImage,
   type CommunityAuthor, type CommunityComment, type CommunityPost,
@@ -46,6 +47,7 @@ function Feed() {
   }, [uid]);
 
   useEffect(() => { void load(); }, [load]);
+  useOnRefresh(load);
   useEffect(() => {
     const onFocus = () => { void load(); };
     window.addEventListener("focus", onFocus);

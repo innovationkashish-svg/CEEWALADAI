@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
 import android.content.pm.ActivityInfo;
-import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
@@ -20,9 +19,9 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
     private static final int WEBVIEW_CACHE_VERSION = 14;
@@ -69,7 +68,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     /** Violet behind the status bar (battery, time…) with white icons. */
-    private static final int BRAND_STATUS_COLOR = 0xFF0F566B;
+    private static final int BRAND_STATUS_COLOR = 0xFF6D28D9;
 
     @SuppressWarnings("deprecation")
     private void applyBrandStatusBar() {
@@ -101,23 +100,16 @@ public class MainActivity extends BridgeActivity {
         RichNotificationPlugin.handleLaunchIntent(intent);
     }
 
+    /**
+     * Must extend Capacitor's client: it is what serves the screens bundled in the app.
+     * A plain WebViewClient leaves the app stuck on the loading screen.
+     */
     private void setupCustomWebViewClient() {
-        WebView webView = bridge.getWebView();
-        webView.setWebViewClient(new WebViewClient() {
+        bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return handleExternalNavigation(request.getUrl().toString());
-            }
-
-            @Override
-            @SuppressWarnings("deprecation")
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleExternalNavigation(url);
-            }
-
-            @Override
-            public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                super.onPageStarted(view, url, favicon);
+                return handleExternalNavigation(request.getUrl().toString())
+                    || super.shouldOverrideUrlLoading(view, request);
             }
 
             @Override
@@ -298,7 +290,7 @@ public class MainActivity extends BridgeActivity {
         card.addView(row, rlp);
 
         android.widget.TextView exitBtn = makeDialogButton("Exit", 0xFFFFF1F2, 0xFFE11D48, d);
-        android.widget.TextView stayBtn = makeDialogButton("Stay", 0xFF0F566B, 0xFFFFFFFF, d);
+        android.widget.TextView stayBtn = makeDialogButton("Stay", 0xFF6D28D9, 0xFFFFFFFF, d);
         android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(0, (int) (50 * d), 1f);
         android.widget.LinearLayout.LayoutParams blp2 = new android.widget.LinearLayout.LayoutParams(0, (int) (50 * d), 1f);
         blp2.leftMargin = (int) (12 * d);
