@@ -53,6 +53,9 @@ Never put a secret in chat, in GitHub, or in a name that starts with `VITE_`.
 2. Add both names for that provider, for the **Production** environment, and press **Save**.
 3. Redeploy the site. New keys only work after a redeploy.
 
+To switch a provider off without deleting its keys, set `SOCIAL_PAUSED` there, for example to
+`facebook,tiktok`, and redeploy. Its button then says "coming soon". Take the name out to switch it back on.
+
 ## Good to know
 
 - TikTok never shares an email address. Those students have no email in the app or in the admin list.

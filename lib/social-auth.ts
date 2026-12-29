@@ -8,7 +8,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
  * 3. The browser gets a one-time ticket. /api/social-finish trades it for a session, but only together
  *    with the secret from step 1, so a copied link or ticket is useless on another device.
  *
- * A provider is offered only when both of its settings are present on the server.
+ * A provider is offered only when both of its settings are present on the server and it isn't paused.
  */
 export const SOCIAL_PROVIDERS = ["google", "facebook", "tiktok"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -36,9 +36,11 @@ const keysOf = (provider: SocialProvider) => ({ id: env(KEYS[provider][0]), secr
 const sign = (value: string, secret: string, use: string) => createHmac("sha256", `${use}:${secret}`).update(value).digest("base64url");
 
 export const isSocialProvider = (value: unknown): value is SocialProvider => SOCIAL_PROVIDERS.includes(value as SocialProvider);
+/** Providers switched off for now, e.g. SOCIAL_PAUSED=facebook,tiktok. Their buttons say "coming soon" and their keys stay in place. */
+const isPaused = (provider: SocialProvider) => env("SOCIAL_PAUSED").toLowerCase().split(/[\s,]+/).includes(provider);
 export const socialProviderReady = (provider: SocialProvider) => {
   const { id, secret } = keysOf(provider);
-  return Boolean(id && secret && env("AUTH_SECRET"));
+  return Boolean(!isPaused(provider) && id && secret && env("AUTH_SECRET"));
 };
 export const isChallenge = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value);
 export const challengeOf = (secret: string) => createHash("sha256").update(secret).digest("base64url");
