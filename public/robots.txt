@@ -1,4 +1,13 @@
+# Facebook checks our links before it accepts them in its app settings.
+User-agent: facebookexternalhit
+User-agent: Facebot
+Allow: /
+
 User-agent: *
+Allow: /privacy.txt
+Allow: /terms.txt
+Allow: /deletion.html
+Allow: /delete-account
 Disallow: /
 
 User-agent: Googlebot
