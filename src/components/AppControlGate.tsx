@@ -13,8 +13,9 @@ export function AppControlGate({ children }: { children: ReactNode }) {
   const [isDesktopViewport, setIsDesktopViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const installed = useInstalledVersion();
+  // Google Play forbids apps that update themselves from anywhere else, so its version is built with VITE_STORE=play.
   // Only the Android app, only when the offered version is newer than this phone's, and only with a link that works.
-  const offerUpdate = settings.updateDialogEnabled && /^https:\/\//i.test(settings.updateUrl) && Boolean(installed) && isNewer(settings.updateVersion, installed);
+  const offerUpdate = import.meta.env.VITE_STORE !== "play" && settings.updateDialogEnabled && /^https:\/\//i.test(settings.updateUrl) && Boolean(installed) && isNewer(settings.updateVersion, installed);
   const [bannerDismissed, setBannerDismissed] = useState(true);
   const isAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
 

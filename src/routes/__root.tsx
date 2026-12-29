@@ -49,7 +49,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const PUBLIC_ROUTES = ["/login", "/signup", "/forgot-password", "/admin"];
+const PUBLIC_ROUTES = ["/login", "/signup", "/forgot-password", "/delete-account", "/admin"];
 
 /** Everything except the sign-in pages needs an account or guest mode. */
 function AuthGuard({ children }: { children: ReactNode }) {

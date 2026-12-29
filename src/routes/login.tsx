@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { Lock, Mail } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { afterSignIn } from "@/lib/afterSignIn";
 import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthError } from "@/components/auth/AuthUI";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 
@@ -59,7 +60,7 @@ function LoginPage() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  if (isAuthenticated) return <Navigate to="/" replace />;
+  if (isAuthenticated) return <Navigate to={afterSignIn()} replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,13 +74,14 @@ function LoginPage() {
       return;
     }
 
+    const next = afterSignIn(); // read now: that screen clears it as it opens
     setIsLoading(true);
     try {
       const result = await login(identifier.trim(), password);
       if (result.success) {
         toast.success(result.message || "Login successful");
         setIsLoading(false);
-        setTimeout(() => navigate({ to: "/" }), 100);
+        setTimeout(() => navigate({ to: next }), 100);
       } else {
         setErrorMsg(result.message || "Login failed. Please try again.");
         setIsLoading(false);

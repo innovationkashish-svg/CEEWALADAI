@@ -5,6 +5,17 @@ import { uploadImage, type UploadLink } from "@/lib/uploads";
 
 export interface CommunityAuthor { name: string; avatar: string | null; isAdmin: boolean; isAnonymous: boolean; isMe: boolean }
 export interface CommunityComment { id: string; body: string; createdAt: string; author: CommunityAuthor }
+export const REPORT_REASONS = {
+  spam: "Spam or scam",
+  abuse: "Bullying, hate or threats",
+  sexual: "Sexual content",
+  violence: "Violence or self-harm",
+  false: "False exam news",
+  privacy: "Someone's private information",
+  other: "Something else",
+} as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+export interface BlockedStudent { id: string; name: string; createdAt: string }
 export interface CommunityPost {
   id: string;
   body: string;
@@ -32,7 +43,7 @@ const post = <T,>(path: string, userId: string, body: Record<string, unknown>) =
 export async function fetchFeed(userId: string, before?: string) {
   const params = new URLSearchParams({ userId, deviceId: deviceId() });
   if (before) params.set("before", before);
-  return call<{ posts: CommunityPost[]; hasMore: boolean }>(`/api/community-posts?${params}`);
+  return call<{ posts: CommunityPost[]; hasMore: boolean; termsAccepted: boolean }>(`/api/community-posts?${params}`);
 }
 
 export const createPost = (userId: string, input: { body: string; imageUrl?: string | null; anonymous: boolean }) =>
@@ -41,6 +52,13 @@ export const toggleLike = (userId: string, postId: string) =>
   post<{ liked: boolean; likes: number }>("/api/community-like", userId, { postId });
 export const addComment = (userId: string, postId: string, body: string, anonymous: boolean) =>
   post("/api/community-comments", userId, { postId, body, anonymous });
+export const acceptCommunityRules = (userId: string) => post("/api/community-terms", userId, {});
+type Target = { postId?: string; commentId?: string };
+export const reportContent = (userId: string, { postId, commentId }: Target, reason: ReportReason, details: string) =>
+  post("/api/community-report", userId, { postId, commentId, reason, details });
+export const blockAuthor = (userId: string, { postId, commentId }: Target) => post("/api/community-block", userId, { postId, commentId });
+export const fetchBlocks = (userId: string) => post<{ blocks: BlockedStudent[] }>("/api/community-blocks", userId, {});
+export const unblock = (userId: string, id: string) => post("/api/community-unblock", userId, { id });
 export const deleteMine = (userId: string, target: { postId?: string; commentId?: string }) =>
   post("/api/community-delete", userId, target);
 

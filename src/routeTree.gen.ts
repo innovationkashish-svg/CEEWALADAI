@@ -12,6 +12,7 @@ import { Route as BattleRouteImport } from './routes/battle'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as DownloadsRouteImport } from './routes/downloads'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -46,6 +47,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
@@ -92,16 +100,17 @@ export interface FileRoutesById {
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  fullPaths: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
   fileRoutesByTo: FileRoutesByTo
-  to: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/forgot-password' | '/login' | '/profile' | '/signup'
-  id: '__root__' | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  to: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  id: '__root__' | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -111,6 +120,7 @@ export interface RootRouteChildren {
   CommunityRoute: typeof CommunityRoute
   DownloadsRoute: typeof DownloadsRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
   SignupRoute: typeof SignupRoute
@@ -160,6 +170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -191,6 +208,7 @@ const rootRouteChildren: RootRouteChildren = {
   CommunityRoute: CommunityRoute,
   DownloadsRoute: DownloadsRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
   SignupRoute: SignupRoute,

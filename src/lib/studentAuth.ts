@@ -16,6 +16,8 @@ const STUDENT_PATHS = new Set([
   "/api/session-user", "/api/register-push-token", "/api/cee-attempt", "/api/cee-leaderboard",
   "/api/community-posts", "/api/community-upload-sign", "/api/community-like", "/api/community-comments",
   "/api/community-delete", "/api/updateProfile", "/api/profile-upload-sign",
+  "/api/delete-account", "/api/community-report", "/api/community-block", "/api/community-blocks",
+  "/api/community-unblock", "/api/community-terms",
 ]);
 
 /** A real server-issued token, or "" (older sign-ins stored a placeholder that the server rejects). */

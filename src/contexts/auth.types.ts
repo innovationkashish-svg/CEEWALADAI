@@ -32,5 +32,7 @@ export interface AuthContextType {
   startVerifiedSession: (remoteUser: Record<string, unknown>, sessionToken?: string) => boolean;
   logout: () => void;
   updateProfile: (updates: Partial<Pick<AuthUser, "fullName" | "avatar">>) => Promise<Result>;
+  /** Deletes the account on the server, then everything about it on this device. */
+  deleteAccount: () => Promise<Result>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<Result>;
 }

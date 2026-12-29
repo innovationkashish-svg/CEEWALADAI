@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Eye, EyeOff, ImagePlus, Loader2, MessageCircle, RefreshCw, Send, Trash2, VenetianMask, X } from "lucide-react";
+import { BadgeCheck, Ban, Check, Eye, EyeOff, Flag, ImagePlus, Loader2, MessageCircle, RefreshCw, Send, Trash2, VenetianMask, X } from "lucide-react";
 import { toast } from "sonner";
 import { adminApiRequest } from "@/lib/adminPush";
 import { uploadAdminImage } from "@/lib/uploads";
-import { timeAgo, type CommunityPost } from "@/lib/community";
+import { REPORT_REASONS, timeAgo, type CommunityPost, type ReportReason } from "@/lib/community";
 
+type Report = {
+  id: string; kind: "post" | "comment"; reports: number; reasons: ReportReason[]; details: string[]; body: string; imageUrl: string | null; lastAt: string;
+  author: { id: string; name: string; blocked: boolean };
+};
+type Action = "hide" | "show" | "delete" | "delete-comment" | "keep";
 type Filter = "all" | "unanswered" | "hidden";
 
 /** Admin → Community: moderate posts and reply with the verified badge. */
 export function AdminCommunity() {
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("unanswered");
@@ -17,8 +23,12 @@ export function AdminCommunity() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = (await adminApiRequest("/api/community-admin-list", {})) as { posts: CommunityPost[] };
+      const [data, open] = await Promise.all([
+        adminApiRequest("/api/community-admin-list", {}) as Promise<unknown> as Promise<{ posts: CommunityPost[] }>,
+        adminApiRequest("/api/community-admin-reports", {}) as Promise<unknown> as Promise<{ reports: Report[] }>,
+      ]);
       setPosts(data.posts);
+      setReports(open.reports);
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -27,9 +37,14 @@ export function AdminCommunity() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const moderate = async (action: "hide" | "show" | "delete" | "delete-comment", id: string) => {
+  const moderate = async (action: Action, id: string) => {
     if ((action === "delete" || action === "delete-comment") && !confirm(action === "delete" ? "Delete this post for everyone?" : "Delete this comment?")) return;
     try { await adminApiRequest("/api/community-admin-moderate", { action, id }); await load(); } catch (e) { toast.error((e as Error).message); }
+  };
+
+  const blockStudent = async (author: Report["author"]) => {
+    if (!confirm(`Block ${author.name}? They won't be able to sign in or post.`)) return;
+    try { await adminApiRequest("/api/blockUser", { userId: author.id }); toast.success("Student blocked"); await load(); } catch (e) { toast.error((e as Error).message); }
   };
 
   const shown = posts.filter((p) => filter === "all" || (filter === "hidden" ? p.hidden : !p.adminReplied && !p.author.isAdmin && !p.hidden));
@@ -50,6 +65,8 @@ export function AdminCommunity() {
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
+
+      {reports.length > 0 && <Reports reports={reports} onModerate={moderate} onBlock={blockStudent} />}
 
       <Announcement onPosted={() => void load()} />
 
@@ -76,7 +93,34 @@ export function AdminCommunity() {
   );
 }
 
-function AdminPost({ post: p, onModerate, onReplied }: { post: CommunityPost; onModerate: (a: "hide" | "show" | "delete" | "delete-comment", id: string) => void; onReplied: () => void }) {
+/** What students reported and nobody has dealt with yet. */
+function Reports({ reports, onModerate, onBlock }: { reports: Report[]; onModerate: (action: Action, id: string) => Promise<void>; onBlock: (author: Report["author"]) => Promise<void> }) {
+  const button = "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50";
+  return (
+    <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-black text-slate-900"><Flag className="h-4 w-4 text-rose-600" /> Reported by students · {reports.length}</h3>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        {reports.map((r) => (
+          <article key={r.id} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
+            <p className="text-sm font-bold text-slate-900">{r.author.name} <span className="font-normal text-slate-500">· {r.kind} · {r.reports} report{r.reports === 1 ? "" : "s"} · {timeAgo(r.lastAt)}</span></p>
+            <p className="mt-0.5 text-xs font-semibold text-rose-700">{r.reasons.map((x) => REPORT_REASONS[x] ?? x).join(", ")}</p>
+            {r.body && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800">{r.body}</p>}
+            {r.imageUrl && <a href={r.imageUrl} target="_blank" rel="noreferrer"><img src={r.imageUrl} alt="" className="mt-2 max-h-40 rounded-lg object-cover" /></a>}
+            {r.details.map((d) => <p key={d} className="mt-2 text-xs text-slate-500">Student's note: {d}</p>)}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => void onModerate("keep", r.id)} className={button}><Check className="h-3.5 w-3.5" /> Keep it</button>
+              {r.kind === "post" && <button onClick={() => void onModerate("hide", r.id)} className={button}><EyeOff className="h-3.5 w-3.5" /> Hide</button>}
+              <button onClick={() => void onModerate(r.kind === "post" ? "delete" : "delete-comment", r.id)} className={`${button} text-rose-700`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+              {r.author.blocked ? <span className="self-center text-xs font-bold text-rose-700">Student blocked</span> : <button onClick={() => void onBlock(r.author)} className={`${button} text-rose-700`}><Ban className="h-3.5 w-3.5" /> Block student</button>}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AdminPost({ post: p, onModerate, onReplied }: { post: CommunityPost; onModerate: (a: Action, id: string) => void; onReplied: () => void }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async () => {

@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, Heart, ImagePlus, Loader2, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Trash2, VenetianMask, X } from "lucide-react";
+import { BadgeCheck, Ban, Flag, Heart, ImagePlus, Loader2, MessageCircle, MoreHorizontal, RefreshCw, Send, Share2, Trash2, VenetianMask, X } from "lucide-react";
 import { toast } from "sonner";
+import { SafetyProvider, useSafety } from "@/components/community/Safety";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { AppShell } from "@/components/AppShell";
 import { useBackHandler } from "@/components/BackButtonManager";
@@ -34,12 +35,14 @@ function Feed() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [refreshing, setRefreshing] = useState(false);
   const [composer, setComposer] = useState(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const data = await fetchFeed(uid);
       setPosts(data.posts);
       setHasMore(data.hasMore);
+      setRulesAccepted(data.termsAccepted);
       setState("ready");
     } catch {
       setState((s) => (s === "ready" ? s : "error"));
@@ -67,6 +70,7 @@ function Feed() {
   const patch = (id: string, fn: (p: CommunityPost) => CommunityPost) => setPosts((list) => list.map((p) => (p.id === id ? fn(p) : p)));
 
   return (
+    <SafetyProvider uid={uid} accepted={rulesAccepted} onAccepted={() => setRulesAccepted(true)} onChanged={() => void load()}>
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-4">
         <div className="flex items-end justify-between gap-3">
@@ -116,6 +120,7 @@ function Feed() {
 
       <Composer open={composer} onClose={() => setComposer(false)} uid={uid} me={user?.fullName || "You"} avatar={user?.avatar ?? null} onPosted={() => { setComposer(false); void load(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </AppShell>
+    </SafetyProvider>
   );
 }
 
@@ -156,6 +161,7 @@ function PostCard({ post, uid, onChange, onRemoved, onReload }: {
   const [menu, setMenu] = useState(false);
   const [viewer, setViewer] = useState(false);
   const [burst, setBurst] = useState(0);
+  const safety = useSafety();
   const long = post.body.length > 280;
 
   const like = async () => {
@@ -203,12 +209,19 @@ function PostCard({ post, uid, onChange, onRemoved, onReload }: {
             <span>·</span><span>{timeAgo(post.createdAt)}</span>
           </p>
         </div>
-        {post.author.isMe && (
+        {!post.author.isAdmin && (
           <div className="relative">
             <button onClick={() => setMenu((v) => !v)} aria-label="Post options" className="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-slate-100"><MoreHorizontal className="h-5 w-5" /></button>
             {menu && (
-              <div className="absolute right-0 top-10 z-10 w-40 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-slate-100">
-                <button onClick={() => void remove()} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /> Delete post</button>
+              <div className="absolute right-0 top-10 z-10 w-44 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-slate-100">
+                {post.author.isMe ? (
+                  <button onClick={() => void remove()} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /> Delete post</button>
+                ) : (
+                  <>
+                    <button onClick={() => { setMenu(false); safety.report({ postId: post.id, author: post.author }); }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Flag className="h-4 w-4" /> Report post</button>
+                    <button onClick={() => { setMenu(false); safety.block({ postId: post.id, author: post.author }); }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"><Ban className="h-4 w-4" /> Block student</button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -275,6 +288,7 @@ function PostCard({ post, uid, onChange, onRemoved, onReload }: {
 }
 
 function CommentRow({ comment: c, uid, onDeleted }: { comment: CommunityComment; uid: string; onDeleted: () => void }) {
+  const safety = useSafety();
   const remove = async () => {
     if (!confirm("Delete this comment?")) return;
     try { await deleteMine(uid, { commentId: c.id }); onDeleted(); } catch (e) { toast.error((e as Error).message); }
@@ -290,7 +304,14 @@ function CommentRow({ comment: c, uid, onDeleted }: { comment: CommunityComment;
         </div>
         <p className="mt-0.5 flex gap-3 px-2 text-[11px] text-slate-400">
           {timeAgo(c.createdAt)}
-          {c.author.isMe && <button onClick={() => void remove()} className="font-semibold hover:text-rose-600">Delete</button>}
+          {c.author.isMe ? (
+            <button onClick={() => void remove()} className="font-semibold hover:text-rose-600">Delete</button>
+          ) : !c.author.isAdmin && (
+            <>
+              <button onClick={() => safety.report({ commentId: c.id, author: c.author })} className="font-semibold hover:text-slate-700">Report</button>
+              <button onClick={() => safety.block({ commentId: c.id, author: c.author })} className="font-semibold hover:text-rose-600">Block</button>
+            </>
+          )}
         </p>
       </div>
     </div>
@@ -301,9 +322,11 @@ function CommentBox({ postId, uid, onSent }: { postId: string; uid: string; onSe
   const [text, setText] = useState("");
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { acceptRules } = useSafety();
   const send = async () => {
     if (!text.trim() || busy) return;
     if (!uid) { toast.error("Please log in to comment."); return; }
+    if (!(await acceptRules())) return;
     setBusy(true);
     try { await addComment(uid, postId, text.trim(), anon); setText(""); onSent(); } catch (e) { toast.error((e as Error).message); }
     setBusy(false);
@@ -334,6 +357,7 @@ function Composer({ open, onClose, uid, me, avatar, onPosted }: { open: boolean;
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const { acceptRules } = useSafety();
 
   useEffect(() => {
     if (!file) { setPreview(null); return; }
@@ -345,6 +369,7 @@ function Composer({ open, onClose, uid, me, avatar, onPosted }: { open: boolean;
   const submit = async () => {
     if (busy || (!body.trim() && !file)) return;
     if (!uid) { toast.error("Please log in to post."); return; }
+    if (!(await acceptRules())) return;
     setBusy(true);
     try {
       const imageUrl = file ? await uploadCommunityImage(uid, file) : null;

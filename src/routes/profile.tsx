@@ -1,14 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, Download, HelpCircle, KeyRound, Loader2, LogOut, Pencil, Trash2 } from "lucide-react";
+import { Ban, Camera, Download, FileText, HelpCircle, KeyRound, Loader2, LogOut, Pencil, ShieldCheck, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { BlockedStudents } from "@/components/community/Safety";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { Avatar, btnPrimary, btnSecondary, card, Confirm, List, Row, Sheet } from "@/components/cee/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCeeProgress } from "@/lib/ceeProgress";
 import { streaks, summary, useCeeStats } from "@/lib/ceeStats";
 import { uploadProfilePhoto } from "@/lib/community";
+import { apiUrl } from "@/lib/apiClient";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profile — CEE Wala Dai" }] }),
@@ -21,7 +23,7 @@ const field = "mt-1.5 block h-12 w-full rounded-xl border border-slate-300 bg-wh
 function ProfilePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [sheet, setSheet] = useState<"edit" | "password" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "password" | "blocked" | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   return (
@@ -35,12 +37,17 @@ function ProfilePage() {
           <Row tint="brand" icon={<Download className={ico} />} title="Downloads" meta="PDFs saved on this device" onClick={() => navigate({ to: "/downloads" })} />
           <Row tint="brand" icon={<HelpCircle className={ico} />} title="Help" meta="WhatsApp, email and study group" onClick={() => navigate({ to: "/", search: { tab: "contact" } })} />
           {user && <Row tint="brand" icon={<KeyRound className={ico} />} title="Change password" onClick={() => setSheet("password")} />}
+          {user && <Row tint="brand" icon={<Ban className={ico} />} title="Blocked students" onClick={() => setSheet("blocked")} />}
+          <Row tint="brand" icon={<ShieldCheck className={ico} />} title="Privacy policy" href={apiUrl("/privacy.txt")} />
+          <Row tint="brand" icon={<FileText className={ico} />} title="Terms" href={apiUrl("/terms.txt")} />
           {user && <Row tint="rose" icon={<LogOut className={ico} />} title="Log out" onClick={() => setLeaving(true)} />}
+          {user && <Row tint="rose" icon={<UserX className={ico} />} title="Delete account" onClick={() => navigate({ to: "/delete-account" })} />}
         </List>
       </div>
 
       {user && <EditSheet key={`${sheet}-edit`} open={sheet === "edit"} onClose={() => setSheet(null)} />}
       {user && <PasswordSheet key={`${sheet}-password`} open={sheet === "password"} onClose={() => setSheet(null)} />}
+      {user && <Sheet open={sheet === "blocked"} onClose={() => setSheet(null)} title="Blocked students"><BlockedStudents uid={user.id} /></Sheet>}
       <Confirm open={leaving} title="Log out?" body="Your test history stays on this device for when you sign in again." cancel="Stay" ok="Log out"
         onCancel={() => setLeaving(false)} onOk={() => { logout(); void navigate({ to: "/login", replace: true }); }} />
     </AppShell>

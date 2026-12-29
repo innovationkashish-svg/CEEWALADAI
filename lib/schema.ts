@@ -7,6 +7,7 @@
 const TABLES = [
   "users", "auth_otps", "app_settings", "notes", "push_tokens", "notification_logs", "cee_attempts",
   "cee_institute_tests", "community_posts", "community_comments", "community_likes", "social_accounts", "social_tickets",
+  "community_reports", "community_blocks",
 ];
 
 export const SCHEMA_SQL = `
@@ -142,6 +143,34 @@ CREATE TABLE IF NOT EXISTS community_likes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (post_id, user_id)
 );
+
+-- What students report. Goes away with the post, the comment or the reporter's account.
+CREATE TABLE IF NOT EXISTS community_reports (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id TEXT REFERENCES community_posts(id) ON DELETE CASCADE,
+  comment_id TEXT REFERENCES community_comments(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS community_reports_once_idx
+  ON community_reports (reporter_id, COALESCE(post_id, ''), COALESCE(comment_id, ''));
+
+-- anonymous = blocked from an anonymous post: hides only that student's anonymous posts, so it never
+-- gives away who they are.
+CREATE TABLE IF NOT EXISTS community_blocks (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (blocker_id, blocked_id, anonymous)
+);
+
+-- When the student accepted the community rules; needed before posting.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS community_terms_at TIMESTAMPTZ;
 
 -- Google, Facebook and TikTok accounts that sign in to a student account.
 CREATE TABLE IF NOT EXISTS social_accounts (

@@ -18,7 +18,7 @@ export const SECTIONS: SectionDef[] = [
   },
   {
     id: "community", title: "Community", tagline: "Posts and replies from students", icon: MessagesSquare,
-    tools: [{ id: "community", label: "Posts", icon: MessagesSquare, hint: "Reply, hide or remove posts" }],
+    tools: [{ id: "community", label: "Posts", icon: MessagesSquare, hint: "Reply, check reports, hide or remove posts" }],
   },
   {
     id: "people", title: "Students", tagline: "Accounts and devices", icon: Users,

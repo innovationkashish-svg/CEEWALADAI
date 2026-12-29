@@ -47,6 +47,7 @@ type DbUser = RowDataPacket & {
   device_bound_at?: Date | string | null;
   web_device_id?: string;
   web_device_label?: string;
+  community_terms_at?: Date | string | null;
   last_login?: Date | string | null;
   created_at?: Date | string;
 };
@@ -433,6 +434,8 @@ const STUDENT_ROUTES = new Set([
   "/api/session-user", "/api/register-push-token", "/api/cee-attempt", "/api/cee-leaderboard",
   "/api/community-posts", "/api/community-upload-sign", "/api/community-like", "/api/community-comments",
   "/api/community-delete", "/api/updateProfile", "/api/profile-upload-sign",
+  "/api/delete-account", "/api/community-report", "/api/community-block", "/api/community-blocks",
+  "/api/community-unblock", "/api/community-terms",
 ]);
 
 const requireStudentForClaimedUser = (req: Request, res: Response, next: NextFunction) => {
@@ -506,6 +509,53 @@ const imagePath = (folder: string, contentType: unknown) => {
   return Object.hasOwn(IMAGE_TYPES, type) ? `${folder}/${Date.now()}-${randomUUID()}.${IMAGE_TYPES[type]}` : "";
 };
 
+/** Removes students' photo files that nothing points to any more. The rows using them must be gone already. */
+const deletePhotos = async (urls: unknown[]) => {
+  const base = supabaseProjectUrl();
+  const key = env("SUPABASE_SERVICE_ROLE_KEY") || env("SUPABASE_SECRET_KEY");
+  if (!base || !key) return;
+  const prefix = `${base}/storage/v1/object/public/images/`;
+  const ours = [...new Set(urls.map((url) => String(url || "")))]
+    .filter((url) => url.startsWith(prefix) && /^(community|profiles)\/[\w.-]+$/.test(url.slice(prefix.length)));
+  if (!ours.length) return;
+  // Someone could save another student's photo address as their own, so a photo still in use is kept.
+  const used = await queryRows(
+    "SELECT avatar_url AS url FROM users WHERE avatar_url = ANY(?::text[]) UNION SELECT image_url FROM community_posts WHERE image_url = ANY(?::text[])",
+    [ours, ours],
+  );
+  const inUse = new Set(used.map((row) => String(row.url)));
+  const paths = ours.filter((url) => !inUse.has(url)).map((url) => url.slice(prefix.length));
+  if (!paths.length) return;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetch(`${base}/storage/v1/object/images`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${key}`, apikey: key, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: paths }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.ok) return;
+      throw new Error(`error ${response.status}`);
+    } catch (error) {
+      if (attempt === 2) console.error("Photo files left in storage:", paths.join(", "), error instanceof Error ? error.message : error);
+    }
+  }
+};
+
+/** Deletes a student and everything about them. Results, posts, comments, likes, reports, blocks and
+ * social sign-ins go with the users row (ON DELETE CASCADE). */
+const deleteStudent = async (userId: string) => {
+  const photos = await queryRows("SELECT image_url AS url FROM community_posts WHERE user_id = ? AND image_url IS NOT NULL", [userId]);
+  const user = await queryOne<DbUser>("SELECT * FROM users WHERE id = ?", [userId]);
+  if (!user) return false;
+  const devices = [user.device_id, user.web_device_id].filter(Boolean);
+  await execute("DELETE FROM push_tokens WHERE user_id = ? OR (device_id <> '' AND device_id = ANY(?::text[]))", [userId, devices]);
+  if (user.email) await execute("DELETE FROM auth_otps WHERE email = ?", [user.email]);
+  await execute("DELETE FROM users WHERE id = ?", [userId]);
+  await deletePhotos([user.avatar_url, ...photos.map((row) => row.url)]);
+  return true;
+};
+
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   (allowed as readonly string[]).includes(String(value)) ? (String(value) as T) : fallback;
 const text = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
@@ -514,7 +564,7 @@ const asObject = (value: unknown) => (value && typeof value === "object" && !Arr
 /** The student making the request, when the account is active and the device is one of theirs. */
 const verifyStudentDevice = async (userId: string, deviceId: string) => {
   if (!userId) return null;
-  const user = await queryOne<DbUser>("SELECT id, status, device_id, web_device_id FROM users WHERE id = ?", [userId]);
+  const user = await queryOne<DbUser>("SELECT id, status, device_id, web_device_id, community_terms_at FROM users WHERE id = ?", [userId]);
   if (!user || user.status === "blocked") return null;
   if ((user.device_id || user.web_device_id) && !isUsersDevice(user, deviceId)) return null;
   return user;
@@ -898,10 +948,20 @@ export const createApiApp = async () => {
       nextPassword = hashPassword(String(password));
     }
     await execute("UPDATE users SET name = ?, avatar_url = ?, password = ? WHERE id = ?", [trimmedName, trimmedAvatarUrl, nextPassword, id]);
+    if (current.avatar_url && current.avatar_url !== trimmedAvatarUrl) await deletePhotos([current.avatar_url]);
     const updatedUser = await queryOne<DbUser>("SELECT * FROM users WHERE id = ?", [id]);
     // A new password ends other sessions; hand this device a fresh token so it stays signed in.
     const token = password && updatedUser ? createStudentToken(updatedUser, String(updatedUser.device_id || "")) : undefined;
     res.json({ success: true, message: "Profile updated", user: updatedUser ? normalizeUser(updatedUser) : null, token });
+  }));
+
+  // A student deletes their own account. The token check has already matched it to userId.
+  app.post("/api/delete-account", asyncHandler(async (req, res) => {
+    const student = res.locals.student as DbUser | undefined;
+    if (!student) { res.status(401).json({ success: false, message: "Please sign in first." }); return; }
+    if (req.body?.confirm !== "DELETE") { res.status(400).json({ success: false, message: "Type DELETE to confirm." }); return; }
+    await deleteStudent(String(student.id));
+    res.json({ success: true, message: "Your account has been deleted." });
   }));
 
   // ── Admin: students ──────────────────────────────────────────
@@ -923,11 +983,8 @@ export const createApiApp = async () => {
     "Device reset. The next sign-in links the new device.",
   ));
 
-  // Attempts, posts, comments and likes go with the account (ON DELETE CASCADE).
   app.post("/api/deleteUser", requireAdmin, asyncHandler(async (req, res) => {
-    const removed = await queryOne("DELETE FROM users WHERE id = ? RETURNING email", [text(req.body?.userId, 128)]);
-    if (!removed) { res.status(404).json({ success: false, message: "Student not found" }); return; }
-    await execute("DELETE FROM auth_otps WHERE email = ?", [removed.email]);
+    if (!(await deleteStudent(text(req.body?.userId, 128)))) { res.status(404).json({ success: false, message: "Student not found" }); return; }
     res.json({ success: true, message: "Account deleted" });
   }));
 
@@ -1316,14 +1373,20 @@ export const createApiApp = async () => {
   const loadPosts = async (viewerId: string, opts: { before?: string; forAdmin?: boolean; limit?: number }) => {
     const params: unknown[] = [viewerId || ""];
     const where: string[] = [];
-    if (!opts.forAdmin) where.push("p.status = 'visible'");
+    // Leaves out what this student reported and who they blocked.
+    const allowed = (table: "p" | "c", column: "post_id" | "comment_id") =>
+      `NOT EXISTS (SELECT 1 FROM community_blocks b WHERE b.blocker_id = ? AND b.blocked_id = ${table}.user_id AND (NOT b.anonymous OR ${table}.anonymous))
+       AND NOT EXISTS (SELECT 1 FROM community_reports r WHERE r.reporter_id = ? AND r.${column} = ${table}.id)`;
+    if (!opts.forAdmin) {
+      where.push("p.status = 'visible'", allowed("p", "post_id"));
+      params.push(viewerId, viewerId);
+    }
     if (opts.before) { params.push(opts.before); where.push(`p.created_at < ?::timestamptz`); }
     params.push(opts.limit ?? COMMUNITY_PAGE);
     const posts = await queryRows(
       `SELECT p.id, p.user_id, p.is_admin, p.anonymous, p.body, p.image_url, p.status, p.created_at,
               u.name AS author_name, u.avatar_url AS author_avatar,
               (SELECT COUNT(*)::int FROM community_likes l WHERE l.post_id = p.id) AS likes,
-              (SELECT COUNT(*)::int FROM community_comments c WHERE c.post_id = p.id) AS comments,
               EXISTS (SELECT 1 FROM community_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked,
               EXISTS (SELECT 1 FROM community_comments c WHERE c.post_id = p.id AND c.is_admin) AS admin_replied
        FROM community_posts p LEFT JOIN users u ON u.id = p.user_id
@@ -1336,8 +1399,8 @@ export const createApiApp = async () => {
       ? await queryRows(
         `SELECT c.id, c.post_id, c.user_id, c.is_admin, c.anonymous, c.body, c.created_at, u.name AS author_name, u.avatar_url AS author_avatar
          FROM community_comments c LEFT JOIN users u ON u.id = c.user_id
-         WHERE c.post_id = ANY(?::text[]) ORDER BY c.created_at ASC`,
-        [ids],
+         WHERE c.post_id = ANY(?::text[]) ${opts.forAdmin ? "" : `AND ${allowed("c", "comment_id")}`} ORDER BY c.created_at ASC`,
+        opts.forAdmin ? [ids] : [ids, viewerId, viewerId],
       )
       : [];
     const byPost = new Map<string, Record<string, unknown>[]>();
@@ -1354,7 +1417,7 @@ export const createApiApp = async () => {
       hidden: p.status === "hidden",
       likes: Number(p.likes),
       liked: Boolean(p.liked),
-      commentCount: Number(p.comments),
+      commentCount: byPost.get(String(p.id))?.length ?? 0,
       adminReplied: Boolean(p.admin_replied),
       author: authorOf(p, viewerId, opts.forAdmin),
       comments: (byPost.get(String(p.id)) ?? []).map((c) => ({
@@ -1370,8 +1433,15 @@ export const createApiApp = async () => {
     const user = await verifyStudentDevice(text(req.query.userId, 128), text(req.query.deviceId, 128));
     const before = text(req.query.before, 40);
     const posts = await loadPosts(user ? String(user.id) : "", { before: before || undefined });
-    res.json({ success: true, posts, hasMore: posts.length === COMMUNITY_PAGE });
+    res.json({ success: true, posts, hasMore: posts.length === COMMUNITY_PAGE, termsAccepted: Boolean(user?.community_terms_at) });
   }));
+
+  /** Community rules come first. Answers the request and returns false when they haven't been accepted. */
+  const acceptedRules = (user: DbUser, res: Response) => {
+    if (user.community_terms_at) return true;
+    res.status(403).json({ success: false, termsRequired: true, message: "Please accept the community rules first. If you don't see them, update the app." });
+    return false;
+  };
 
   /** Upload link for a signed-in student's photo. Setup details are for the admin, not for students. */
   const sendStudentUploadLink = async (req: Request, res: Response, folder: "community" | "profiles") => {
@@ -1402,6 +1472,7 @@ export const createApiApp = async () => {
   app.post("/api/community-posts", asyncHandler(async (req, res) => {
     const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
     if (!user) { res.status(403).json({ success: false, message: "Please log in again to post." }); return; }
+    if (!acceptedRules(user, res)) return;
     const body = cleanBody(req.body?.body, 2000);
     const imageUrl = communityImage(req.body?.imageUrl);
     if (imageUrl === undefined) { res.status(400).json({ success: false, message: "That image couldn't be used. Please upload it again." }); return; }
@@ -1428,6 +1499,7 @@ export const createApiApp = async () => {
   app.post("/api/community-comments", asyncHandler(async (req, res) => {
     const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
     if (!user) { res.status(403).json({ success: false, message: "Please log in again to comment." }); return; }
+    if (!acceptedRules(user, res)) return;
     const postId = text(req.body?.postId, 64);
     const body = cleanBody(req.body?.body, 1000);
     if (!body) { res.status(400).json({ success: false, message: "Write a comment first." }); return; }
@@ -1444,9 +1516,107 @@ export const createApiApp = async () => {
     if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
     const postId = text(req.body?.postId, 64);
     const commentId = text(req.body?.commentId, 64);
-    if (postId) await execute("DELETE FROM community_posts WHERE id = ? AND user_id = ?", [postId, user.id]);
+    const removed = postId ? await queryOne("DELETE FROM community_posts WHERE id = ? AND user_id = ? RETURNING image_url", [postId, user.id]) : null;
+    if (removed) await deletePhotos([removed.image_url]);
     if (commentId) await execute("DELETE FROM community_comments WHERE id = ? AND user_id = ?", [commentId, user.id]);
     res.json({ success: true });
+  }));
+
+  // Reporting, blocking and the community rules.
+  const REPORT_REASONS = ["spam", "abuse", "sexual", "violence", "false", "privacy", "other"] as const;
+
+  /** The post or comment named in the request, with its author. Admin posts can't be reported or blocked. */
+  const communityTarget = async (body: Record<string, unknown> | undefined) => {
+    const postId = text(body?.postId, 64);
+    const commentId = text(body?.commentId, 64);
+    if (Boolean(postId) === Boolean(commentId)) return null;
+    const row = await queryOne(`SELECT id, user_id, anonymous FROM ${postId ? "community_posts" : "community_comments"} WHERE id = ? AND user_id IS NOT NULL`, [postId || commentId]);
+    return row ? { postId: postId || null, commentId: commentId || null, authorId: String(row.user_id), anonymous: Boolean(row.anonymous) } : null;
+  };
+
+  app.post("/api/community-terms", asyncHandler(async (req, res) => {
+    const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
+    if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
+    await execute("UPDATE users SET community_terms_at = COALESCE(community_terms_at, NOW()) WHERE id = ?", [user.id]);
+    res.json({ success: true });
+  }));
+
+  app.post("/api/community-report", asyncHandler(async (req, res) => {
+    const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
+    if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
+    const reason = REPORT_REASONS.find((item) => item === req.body?.reason);
+    if (!reason) { res.status(400).json({ success: false, message: "Choose a reason." }); return; }
+    const target = await communityTarget(req.body);
+    if (!target) { res.status(404).json({ success: false, message: "This is no longer available." }); return; }
+    if (target.authorId === String(user.id)) { res.status(400).json({ success: false, message: "You can delete your own posts instead." }); return; }
+    const today = await queryOne("SELECT COUNT(*)::int AS n FROM community_reports WHERE reporter_id = ? AND created_at > NOW() - INTERVAL '1 day'", [user.id]);
+    if (Number(today?.n || 0) >= 50) { res.status(429).json({ success: false, message: "Report limit reached for today." }); return; }
+    await execute(
+      "INSERT INTO community_reports (reporter_id, post_id, comment_id, reason, details) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      [user.id, target.postId, target.commentId, reason, cleanBody(req.body?.details, 500)],
+    );
+    res.json({ success: true });
+  }));
+
+  app.post("/api/community-block", asyncHandler(async (req, res) => {
+    const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
+    if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
+    const target = await communityTarget(req.body);
+    if (!target) { res.status(404).json({ success: false, message: "This is no longer available." }); return; }
+    if (target.authorId === String(user.id)) { res.status(400).json({ success: false, message: "You can't block yourself." }); return; }
+    await execute(
+      "INSERT INTO community_blocks (blocker_id, blocked_id, anonymous) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+      [user.id, target.authorId, target.anonymous],
+    );
+    res.json({ success: true });
+  }));
+
+  app.post("/api/community-blocks", asyncHandler(async (req, res) => {
+    const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
+    if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
+    const rows = await queryRows(
+      "SELECT b.id, b.anonymous, b.created_at, u.name FROM community_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at DESC",
+      [user.id],
+    );
+    res.json({ success: true, blocks: rows.map((row) => ({
+      id: String(row.id),
+      name: row.anonymous ? "Anonymous student" : String(row.name || "Student"),
+      createdAt: new Date(String(row.created_at)).toISOString(),
+    })) });
+  }));
+
+  app.post("/api/community-unblock", asyncHandler(async (req, res) => {
+    const user = await verifyStudentDevice(text(req.body?.userId, 128), text(req.body?.deviceId, 128));
+    if (!user) { res.status(403).json({ success: false, message: "Please log in again." }); return; }
+    await execute("DELETE FROM community_blocks WHERE id = ? AND blocker_id = ?", [text(req.body?.id, 64), user.id]);
+    res.json({ success: true });
+  }));
+
+  // Admin: open reports, one entry per post or comment, most reported first.
+  app.post("/api/community-admin-reports", requireAdmin, asyncHandler(async (_req, res) => {
+    const rows = await queryRows(
+      `SELECT r.post_id, r.comment_id, COUNT(*)::int AS reports, MAX(r.created_at) AS last_at,
+              array_agg(DISTINCT r.reason) AS reasons, array_remove(array_agg(DISTINCT r.details), '') AS details,
+              COALESCE(p.body, c.body) AS body, p.image_url, u.id AS author_id, u.name AS author_name, u.status AS author_status
+       FROM community_reports r
+       LEFT JOIN community_posts p ON p.id = r.post_id
+       LEFT JOIN community_comments c ON c.id = r.comment_id
+       JOIN users u ON u.id = COALESCE(p.user_id, c.user_id)
+       WHERE r.resolved_at IS NULL
+       GROUP BY r.post_id, r.comment_id, p.body, c.body, p.image_url, u.id, u.name, u.status
+       ORDER BY reports DESC, last_at DESC LIMIT 100`,
+    );
+    res.json({ success: true, reports: rows.map((row) => ({
+      id: String(row.post_id || row.comment_id),
+      kind: row.post_id ? "post" : "comment",
+      reports: Number(row.reports),
+      reasons: row.reasons as string[],
+      details: row.details as string[],
+      body: String(row.body || ""),
+      imageUrl: row.image_url ? String(row.image_url) : null,
+      lastAt: new Date(String(row.last_at)).toISOString(),
+      author: { id: String(row.author_id), name: String(row.author_name || "Student"), blocked: row.author_status === "blocked" },
+    })) });
   }));
 
   // Admin: see everything (with real names), reply with the verified badge, post announcements, moderate.
@@ -1474,12 +1644,19 @@ export const createApiApp = async () => {
   }));
 
   app.post("/api/community-admin-moderate", requireAdmin, asyncHandler(async (req, res) => {
-    const action = pick(req.body?.action, ["hide", "show", "delete", "delete-comment"] as const, "hide");
+    const action = pick(req.body?.action, ["hide", "show", "delete", "delete-comment", "keep"] as const, "hide");
     const id = text(req.body?.id, 64);
     if (!id) { res.status(400).json({ success: false, message: "Missing id" }); return; }
-    if (action === "delete") await execute("DELETE FROM community_posts WHERE id = ?", [id]);
+    if (action === "delete") {
+      const removed = await queryOne("DELETE FROM community_posts WHERE id = ? RETURNING image_url", [id]);
+      if (removed) await deletePhotos([removed.image_url]);
+    }
     else if (action === "delete-comment") await execute("DELETE FROM community_comments WHERE id = ?", [id]);
-    else await execute("UPDATE community_posts SET status = ? WHERE id = ?", [action === "hide" ? "hidden" : "visible", id]);
+    else if (action === "keep") await execute("UPDATE community_reports SET resolved_at = NOW() WHERE post_id = ? OR comment_id = ?", [id, id]);
+    else {
+      await execute("UPDATE community_posts SET status = ? WHERE id = ?", [action === "hide" ? "hidden" : "visible", id]);
+      if (action === "hide") await execute("UPDATE community_reports SET resolved_at = NOW() WHERE post_id = ?", [id]);
+    }
     res.json({ success: true });
   }));
 

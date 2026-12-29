@@ -158,6 +158,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const deleteAccount = async (): Promise<Result> => {
+    if (!user) return { success: false, message: "Not signed in" };
+    try {
+      const { ok, data: body } = await postJson("/api/delete-account", { userId: user.id, confirm: "DELETE" });
+      if (!ok || !body.success) return { success: false, message: body.message || "Your account couldn't be deleted. Please try again." };
+    } catch {
+      return { success: false, message: "Couldn't reach the server. Check your connection and try again." };
+    }
+    try {
+      // Progress and history are saved under the student's id.
+      Object.keys(localStorage).filter((key) => key.includes(user.id)).forEach(lsRemove);
+      const saved: string[] = JSON.parse(lsGet(ID_KEY) || "[]");
+      lsSet(ID_KEY, JSON.stringify(saved.filter((id) => id.toLowerCase() !== user.email?.toLowerCase() && id !== user.phone)));
+    } catch { /* storage blocked */ }
+    logout();
+    return { success: true, message: "Account deleted" };
+  };
+
   const changePassword = async (currentPassword: string, newPassword: string): Promise<Result> => {
     if (!user) return { success: false, message: "Not signed in" };
     if (newPassword.length < 6) return { success: false, message: "New password must be at least 6 characters" };
@@ -171,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: Boolean(user), isLoading: false, isGuest: isGuest && !user, continueAsGuest, signup, login, startVerifiedSession, logout, updateProfile, changePassword }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated: Boolean(user), isLoading: false, isGuest: isGuest && !user, continueAsGuest, signup, login, startVerifiedSession, logout, updateProfile, changePassword, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

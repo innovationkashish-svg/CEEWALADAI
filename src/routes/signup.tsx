@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Lock, Mail, Phone, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { apiUrl } from "@/lib/apiClient";
 import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthError } from "@/components/auth/AuthUI";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 
@@ -71,7 +72,7 @@ function SignupPage() {
       tab="signup"
       title="Create your account"
       subtitle="Save your progress and join the leaderboard."
-      footer={<>By creating an account you agree to our <a href="/privacy.txt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Privacy Policy</a> and <a href="/terms.txt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Terms</a>.</>}
+      footer={<>By creating an account you agree to our <a href={apiUrl("/privacy.txt")} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Privacy Policy</a> and <a href={apiUrl("/terms.txt")} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Terms</a>.</>}
     >
       <SocialButtons verb="Sign up" divider="or sign up with email" />
 
