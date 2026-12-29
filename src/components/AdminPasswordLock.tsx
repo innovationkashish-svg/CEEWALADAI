@@ -56,7 +56,7 @@ export function AdminPasswordLock({ title, children }: { title: string; children
           className="absolute -top-9 left-1/2 grid h-[72px] w-[72px] -translate-x-1/2 place-items-center overflow-hidden rounded-md bg-white p-1.5"
           style={{ boxShadow: "0 4px 20px rgba(0,0,0,.14), 0 7px 10px -5px rgba(109,40,217,.4)" }}
         >
-          <img src="/logo.svg" alt="CEE Wala Dai" className="h-full w-full object-contain" />
+          <img src="/logo.webp" alt="CEE Wala Dai" className="h-full w-full object-contain" />
         </div>
         <h2 className="text-center text-lg font-bold text-slate-900">{title}</h2>
 

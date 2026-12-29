@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CEE Wala Dai mark: a cross of five answer bubbles. Status-bar icons must be plain white. -->
+<!-- The medical cross from the logo. Status-bar icons must be plain white. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M8.8,4.6a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0zM1.3999999999999995,12a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0zM8.8,12a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0zM16.2,12a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0zM8.8,19.4a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10,2.5h4a1.5,1.5 0,0 1,1.5 1.5v4.5h4.5a1.5,1.5 0,0 1,1.5 1.5v4a1.5,1.5 0,0 1,-1.5 1.5h-4.5v4.5a1.5,1.5 0,0 1,-1.5 1.5h-4a1.5,1.5 0,0 1,-1.5 -1.5v-4.5h-4.5a1.5,1.5 0,0 1,-1.5 -1.5v-4a1.5,1.5 0,0 1,1.5 -1.5h4.5v-4.5a1.5,1.5 0,0 1,1.5 -1.5z" />
 </vector>

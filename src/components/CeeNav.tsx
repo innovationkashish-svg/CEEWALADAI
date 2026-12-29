@@ -56,7 +56,7 @@ export function CeeNav() {
 
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-slate-200 bg-white px-3 py-5 md:flex">
         <Link to="/" className="mb-7 flex items-center gap-2.5 px-2">
-          <img src="/logo.svg" alt="" className="h-9 w-9" />
+          <img src="/logo.webp" alt="" className="h-9 w-9" />
           <span className="text-[17px] font-extrabold tracking-tight text-brand-900">CEE Wala Dai</span>
         </Link>
         <nav aria-label="Main" className="space-y-1">

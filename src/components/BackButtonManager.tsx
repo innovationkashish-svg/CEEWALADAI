@@ -99,7 +99,7 @@ export function BackButtonManager() {
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-sm select-none overflow-hidden rounded-t-[32px] bg-white text-center shadow-2xl sm:rounded-[32px]"
           >
-            <img src="/logo.svg" alt="" draggable={false} className="pointer-events-none mx-auto mt-7 h-16 w-16" />
+            <img src="/logo.webp" alt="" draggable={false} className="pointer-events-none mx-auto mt-7 h-16 w-16" />
             <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
               <h3 id="back-ask-title" className="text-[22px] font-extrabold tracking-tight text-slate-900">
                 Close the app?

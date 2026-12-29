@@ -172,7 +172,7 @@ export function AuthShell({
       {/* brand header */}
       <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 to-brand-600 px-5 pb-20 pt-[max(2.25rem,calc(env(safe-area-inset-top)+1.25rem))] text-white sm:pb-28">
         <a href="/" className="relative mx-auto flex w-full max-w-[420px] items-center gap-3" aria-label="CEE Wala Dai home">
-          <img src="/logo.svg" alt="" className="h-14 w-14" />
+          <img src="/logo.webp" alt="" className="h-14 w-14" />
           <span>
             <span className="block text-[22px] font-extrabold leading-tight tracking-tight">CEE Wala Dai</span>
             <span className="block text-[12.5px] font-medium text-brand-100/90">Nepal medical entrance preparation</span>
