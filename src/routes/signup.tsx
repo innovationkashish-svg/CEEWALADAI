@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Lock, Mail, Phone, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthDivider, AuthError } from "@/components/auth/AuthUI";
-import { GoogleButton, GOOGLE_SIGN_IN_ENABLED } from "@/components/auth/GoogleButton";
+import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthError } from "@/components/auth/AuthUI";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -71,14 +71,9 @@ function SignupPage() {
       tab="signup"
       title="Create your account"
       subtitle="Save your progress and join the leaderboard."
-      footer={<>By creating an account you agree to our <a href="/privacy.txt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Privacy Policy</a>.</>}
+      footer={<>By creating an account you agree to our <a href="/privacy.txt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Privacy Policy</a> and <a href="/terms.txt" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-700 underline">Terms</a>.</>}
     >
-      {GOOGLE_SIGN_IN_ENABLED && (
-        <>
-          <GoogleButton label="Sign up with Google" onSignedIn={() => navigate({ to: "/", replace: true })} />
-          <AuthDivider text="or sign up with email" />
-        </>
-      )}
+      <SocialButtons verb="Sign up" divider="or sign up with email" />
 
       <AuthError message={errorMsg} />
 

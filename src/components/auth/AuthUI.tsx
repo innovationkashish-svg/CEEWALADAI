@@ -102,7 +102,7 @@ export function PrimaryButton({
   );
 }
 
-/** "or" line between the Google button and the email form. */
+/** "or" line between the social buttons and the email form. */
 export function AuthDivider({ text = "or" }: { text?: string }) {
   return (
     <div className="my-5 flex items-center gap-3 text-[12px] font-medium text-slate-400">

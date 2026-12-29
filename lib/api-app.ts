@@ -4,6 +4,7 @@ import { createHash, createHmac, createSign, randomBytes, randomInt, randomUUID,
 import type { Request, Response, NextFunction } from "express";
 import type { RowDataPacket } from "./db.js";
 import { execute, initDatabase, queryOne, queryRows } from "./db.js";
+import { authorizeUrl, challengeOf, fetchProfile, isChallenge, isSocialProvider, readState, SOCIAL_PROVIDERS, socialProviderReady, type SocialProfile } from "./social-auth.js";
 
 const env = (name: string) => process.env[name]?.trim() || "";
 
@@ -118,7 +119,7 @@ const sendEmail = async (to: string, subject: string, text: string, template: Em
   } catch (error) {
     // Keep SMTP details in the server log only; students get a plain message.
     console.error("Email delivery failed", error);
-    throw new EmailDeliveryError("We couldn't send the email right now. Please try again in a few minutes, or continue with Google.");
+    throw new EmailDeliveryError("We couldn't send the email right now. Please try again in a few minutes.");
   }
 };
 const saveOtp = (email: string, otp: string) => execute(
@@ -710,152 +711,118 @@ export const createApiApp = async () => {
     res.json({ success: true, user: normalizeUser(freshUser), token: createStudentToken(freshUser, String(deviceId || "")) });
   }));
 
-  /** Asks Supabase who a Supabase session belongs to (it only answers for tokens it signed) and
-   * returns the Google profile, or null if it isn't a Google sign-in. Throws if Supabase isn't set up. */
-  const verifySupabaseGoogleToken = async (supabaseToken: string): Promise<Record<string, unknown> | null> => {
-    const sbUrl = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
-    const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
-    if (!sbUrl || !sbKey) throw new Error("Supabase is not configured");
-    const sbUser = await fetch(`${sbUrl}/auth/v1/user`, { headers: { apikey: sbKey, Authorization: `Bearer ${supabaseToken}` } })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null) as Record<string, any> | null;
-    const providers: string[] = Array.isArray(sbUser?.app_metadata?.providers) ? sbUser!.app_metadata.providers : [sbUser?.app_metadata?.provider];
-    const googleIdentity = Array.isArray(sbUser?.identities) ? sbUser!.identities.find((i: any) => i?.provider === "google") : null;
-    if (!sbUser?.email || !providers.includes("google") || !googleIdentity) return null;
-    const meta = { ...(googleIdentity.identity_data || {}), ...(sbUser.user_metadata || {}) } as Record<string, unknown>;
-    return {
-      email: sbUser.email,
-      email_verified: meta.email_verified === true || Boolean(sbUser.email_confirmed_at),
-      name: meta.full_name || meta.name,
-      picture: meta.avatar_url || meta.picture,
-    };
+  // ── Google, Facebook and TikTok sign-in (see lib/social-auth.ts) ──
+  /** The site's public address. Providers only accept the one registered with them. */
+  const siteUrl = (req: Request) => {
+    const set = env("SITE_URL").replace(/\/+$/, "");
+    if (set) return set;
+    const host = String(req.headers.host || "");
+    return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? `http://${host}` : "https://ceewaladai.vercel.app";
+  };
+  /** Back to the sign-in page. An app sign-in lands there too, in the phone's browser, and hops to the app. */
+  const backToLogin = (res: Response, inApp: boolean, result: Record<string, string>) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.redirect(302, `/login?${new URLSearchParams({ ...result, ...(inApp ? { social_app: "1" } : {}) })}`);
   };
 
-  /** Logs in (or creates) the student for a verified Google profile and sends the session. */
-  const finishGoogleLogin = async (profile: Record<string, unknown> | null, req: Request, res: Response) => {
-    const email = normalizeEmail(String(profile?.email || ""));
-    const verified = profile?.email_verified === true;
-    if (!email || !verified) { res.status(401).json({ success: false, message: "Your Google email isn't verified." }); return; }
+  app.get("/api/social-providers", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ success: true, providers: SOCIAL_PROVIDERS.filter(socialProviderReady) });
+  });
 
-    let user = await queryOne<DbUser>("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1", [email]);
-    let created = false;
-    if (!user) {
-      const id = `u${Date.now()}`;
-      await execute(
-        "INSERT INTO users (id, name, email, phone, password, avatar_url) VALUES (?, ?, ?, '', ?, ?) ON CONFLICT (email) DO NOTHING",
-        [
-          id,
-          String(profile?.name || email.split("@")[0]).trim().slice(0, 120) || "Student",
-          email,
-          hashPassword(createTemporaryPassword()),
-          String(profile?.picture || "").trim().slice(0, 1000),
-        ],
-      );
-      user = await queryOne<DbUser>("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1", [email]);
-      created = true;
+  app.get("/api/social-start", (req, res) => {
+    const provider = req.query.provider;
+    const challenge = String(req.query.challenge || "");
+    const inApp = req.query.app === "1";
+    if (!isSocialProvider(provider) || !isChallenge(challenge)) { backToLogin(res, inApp, { social_error: "failed" }); return; }
+    if (!socialProviderReady(provider)) { backToLogin(res, inApp, { social_error: "not_ready" }); return; }
+    res.setHeader("Cache-Control", "no-store");
+    res.redirect(302, authorizeUrl({ provider, challenge, inApp }, siteUrl(req)));
+  });
+
+  app.get("/api/social-callback", asyncHandler(async (req, res) => {
+    const rawState = String(req.query.state || "");
+    const state = readState(rawState);
+    if (!state) { backToLogin(res, false, { social_error: "expired" }); return; }
+    const code = String(req.query.code || "");
+    if (!code) {
+      const reason = String(req.query.error || "");
+      if (reason !== "access_denied") console.error(`${state.provider} sign-in refused:`, reason.slice(0, 100), String(req.query.error_description || "").slice(0, 300));
+      backToLogin(res, state.inApp, { social_error: reason === "access_denied" ? "cancelled" : "failed" });
+      return;
     }
-    if (!user) { res.status(500).json({ success: false, message: "Could not create your account. Please try again." }); return; }
+    try {
+      const profile = await fetchProfile(state.provider, code, rawState, siteUrl(req));
+      const ticket = randomBytes(32).toString("base64url");
+      await execute("DELETE FROM social_tickets WHERE created_at < NOW() - INTERVAL '10 minutes'");
+      await execute(
+        "INSERT INTO social_tickets (ticket_hash, challenge, profile) VALUES (?, ?, ?)",
+        [hashValue(ticket), state.challenge, JSON.stringify(profile)],
+      );
+      backToLogin(res, state.inApp, { social_ticket: ticket });
+    } catch (error) {
+      console.error(`${state.provider} sign-in failed:`, error instanceof Error ? error.message : error);
+      backToLogin(res, state.inApp, { social_error: "failed" });
+    }
+  }));
 
-    if (String(user.status || "active") === "blocked") {
+  /** The student this social account belongs to; makes the account on first use. */
+  const findOrCreateSocialUser = async (profile: SocialProfile) => {
+    const linked = await queryOne<DbUser>(
+      "SELECT u.* FROM social_accounts s JOIN users u ON u.id = s.user_id WHERE s.provider = ? AND s.provider_user_id = ?",
+      [profile.provider, profile.id],
+    );
+    if (linked) return { user: linked, created: false };
+
+    const email = normalizeEmail(profile.email).slice(0, 254);
+    const sameEmail = email ? await queryOne<DbUser>("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1", [email]) : null;
+    // Joining an existing account needs an address the provider vouches for, or anyone could claim it.
+    if (sameEmail && !profile.emailVerified) return { user: null, created: false };
+
+    let user = sameEmail;
+    if (!user) {
+      const name = profile.name.replace(/\s+/g, " ").trim().slice(0, 80) || email.split("@")[0] || "Student";
+      user = await queryOne<DbUser>(
+        "INSERT INTO users (id, name, email, phone, password, avatar_url) VALUES (?, ?, ?, '', ?, ?) RETURNING *",
+        [createId("u"), name, email || null, hashPassword(randomBytes(32).toString("base64url")), profile.picture.slice(0, 1000)],
+      );
+    }
+    if (!user) throw new Error("Could not create the student account");
+    await execute(
+      "INSERT INTO social_accounts (provider, provider_user_id, user_id) VALUES (?, ?, ?) ON CONFLICT (provider, provider_user_id) DO NOTHING",
+      [profile.provider, profile.id, user.id],
+    );
+    return { user, created: !sameEmail };
+  };
+
+  app.post("/api/social-finish", asyncHandler(async (req, res) => {
+    const ticket = String(req.body?.ticket || "");
+    const secret = String(req.body?.secret || "");
+    // The ticket is deleted as it is read, so it works once, and only for the device holding the secret.
+    const row = isChallenge(ticket) && secret.length >= 32 && secret.length <= 128 ? await queryOne(
+      "DELETE FROM social_tickets WHERE ticket_hash = ? AND challenge = ? AND created_at > NOW() - INTERVAL '10 minutes' RETURNING profile",
+      [hashValue(ticket), challengeOf(secret)],
+    ) : null;
+    if (!row) { res.status(401).json({ success: false, message: "This sign-in has expired. Please try again." }); return; }
+
+    const profile = JSON.parse(String(row.profile)) as SocialProfile;
+    const { user, created } = await findOrCreateSocialUser(profile);
+    if (!user) {
+      res.status(409).json({ success: false, message: "You already have an account with this email. Sign in the way you did before." });
+      return;
+    }
+    if (String(user.status || "active").toLowerCase() === "blocked") {
       res.status(403).json({ success: false, message: "Your account is blocked. Contact CEE Wala Dai." });
       return;
     }
-    const deviceCheck = await verifyAndBindUserDevice(user, String(req.body?.deviceId || ""), String(req.body?.deviceLabel || ""), req);
+    const deviceId = String(req.body?.deviceId || "");
+    const deviceCheck = await verifyAndBindUserDevice(user, deviceId, String(req.body?.deviceLabel || ""), req);
     if (!deviceCheck.ok) {
       res.status(deviceCheck.status).json({ success: false, message: deviceCheck.message, deviceLocked: deviceCheck.deviceLocked });
       return;
     }
     await execute("UPDATE users SET last_login = NOW() WHERE id = ?", [user.id]).catch(() => undefined);
-    res.json({ success: true, created, user: normalizeUser(user), token: createStudentToken(user, String(req.body?.deviceId || "")) });
-  };
-
-  // Android app: Google won't sign in inside a WebView, so the app opens Supabase's Google sign-in in the
-  // phone's browser with a one-time random code. The browser hands the verified profile to the server
-  // under that code (/api/google-app-handoff); the app then collects it (/api/google-app-poll) and logs in.
-  // Only a hash of the code is stored, a code works once, and it expires after 10 minutes.
-  const validHandoffCode = (code: string) => /^[A-Za-z0-9_-]{32,128}$/.test(code);
-
-  app.post("/api/google-app-handoff", asyncHandler(async (req, res) => {
-    const code = String(req.body?.code || "").trim();
-    const supabaseToken = String(req.body?.supabaseToken || "").trim();
-    if (!validHandoffCode(code) || !supabaseToken || supabaseToken.length > 8192) {
-      res.status(400).json({ success: false, message: "Google sign-in failed. Please try again." });
-      return;
-    }
-    let profile: Record<string, unknown> | null;
-    try { profile = await verifySupabaseGoogleToken(supabaseToken); }
-    catch { res.status(503).json({ success: false, message: "Google sign-in is not set up yet" }); return; }
-    if (!profile) { res.status(401).json({ success: false, message: "Google sign-in could not be verified. Please try again." }); return; }
-    await execute("DELETE FROM google_app_handoffs WHERE created_at < NOW() - INTERVAL '10 minutes'").catch(() => undefined);
-    await execute(
-      "INSERT INTO google_app_handoffs (code_hash, profile) VALUES (?, ?) ON CONFLICT (code_hash) DO NOTHING",
-      [hashValue(code), JSON.stringify(profile)],
-    );
-    res.json({ success: true });
-  }));
-
-  app.post("/api/google-app-poll", asyncHandler(async (req, res) => {
-    const code = String(req.body?.code || "").trim();
-    if (!validHandoffCode(code)) { res.status(400).json({ success: false, message: "Google sign-in failed. Please try again." }); return; }
-    const row = await queryOne(
-      "DELETE FROM google_app_handoffs WHERE code_hash = ? AND created_at > NOW() - INTERVAL '10 minutes' RETURNING profile",
-      [hashValue(code)],
-    );
-    if (!row) { res.json({ success: false, pending: true }); return; }
-    let profile: Record<string, unknown> | null = null;
-    try { profile = JSON.parse(String(row.profile)); } catch { /* rejected below as unverified */ }
-    await finishGoogleLogin(profile, req, res);
-  }));
-
-  // Sign in / sign up with Google. The app gets a Google access token (Google Identity Services popup);
-  // we ask Google who it belongs to and that it was issued to OUR client id, then log in or create the user.
-  app.post("/api/google-auth", asyncHandler(async (req, res) => {
-    const clientId = String(process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || "").trim();
-    const accessToken = String(req.body?.accessToken || "").trim();
-    const idToken = String(req.body?.idToken || "").trim(); // from the Android app's native Google sign-in
-    // Web: Google sign-in through Supabase Auth (no own domain needed in Google Console).
-    const supabaseToken = String(req.body?.supabaseToken || "").trim();
-    if ((!accessToken && !idToken && !supabaseToken) || accessToken.length > 4096 || idToken.length > 8192 || supabaseToken.length > 8192) {
-      res.status(400).json({ success: false, message: "Google sign-in failed. Please try again." });
-      return;
-    }
-    if (!supabaseToken && !clientId) { res.status(503).json({ success: false, message: "Google sign-in is not set up yet" }); return; }
-
-    let profile: Record<string, unknown> | null = null;
-    if (supabaseToken) {
-      try { profile = await verifySupabaseGoogleToken(supabaseToken); }
-      catch { res.status(503).json({ success: false, message: "Google sign-in is not set up yet" }); return; }
-      if (!profile) {
-        res.status(401).json({ success: false, message: "Google sign-in could not be verified. Please try again." });
-        return;
-      }
-    } else if (idToken) {
-      // Google checks the signature; we check it was issued to our Web client id and is still valid.
-      const claims = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`)
-        .then((r) => (r.ok ? r.json() : null)).catch(() => null) as Record<string, unknown> | null;
-      const issuerOk = ["accounts.google.com", "https://accounts.google.com"].includes(String(claims?.iss || ""));
-      if (!claims || String(claims.aud || "") !== clientId || !issuerOk || Number(claims.exp || 0) * 1000 <= Date.now()) {
-        res.status(401).json({ success: false, message: "Google sign-in could not be verified. Please try again." });
-        return;
-      }
-      profile = { email: claims.email, email_verified: String(claims.email_verified) === "true", name: claims.name, picture: claims.picture };
-    } else {
-      const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`)
-        .then((r) => (r.ok ? r.json() : null)).catch(() => null) as Record<string, unknown> | null;
-      const audience = String(info?.aud || info?.azp || "");
-      if (!info || audience !== clientId || Number(info.expires_in || 0) <= 0) {
-        res.status(401).json({ success: false, message: "Google sign-in could not be verified. Please try again." });
-        return;
-      }
-      const userinfo = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: `Bearer ${accessToken}` } })
-        .then((r) => (r.ok ? r.json() : null)).catch(() => null) as Record<string, unknown> | null;
-      profile = {
-        email: userinfo?.email || info.email,
-        email_verified: userinfo?.email_verified === true || String(info.email_verified) === "true",
-        name: userinfo?.name,
-        picture: userinfo?.picture,
-      };
-    }
-    await finishGoogleLogin(profile, req, res);
+    res.json({ success: true, created, user: normalizeUser(user), token: createStudentToken(user, deviceId) });
   }));
 
   app.get("/api/session-user", asyncHandler(async (req, res) => {
@@ -901,14 +868,14 @@ export const createApiApp = async () => {
       return;
     }
 
-    if (!isValidStudentName(trimmedName)) {
-      res.status(400).json({ success: false, message: "Name must contain letters only" });
-      return;
-    }
-
     const current = await queryOne<DbUser>("SELECT * FROM users WHERE id = ?", [id]);
     if (!current) {
       res.status(404).json({ success: false, message: "User not found" });
+      return;
+    }
+    // A name that came from Facebook or TikTok may use other letters; it only has to pass when it changes.
+    if (trimmedName !== current.name && !isValidStudentName(trimmedName)) {
+      res.status(400).json({ success: false, message: "Name must contain letters only" });
       return;
     }
 

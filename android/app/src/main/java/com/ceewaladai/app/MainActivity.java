@@ -36,7 +36,6 @@ public class MainActivity extends BridgeActivity {
             WindowManager.LayoutParams.FLAG_SECURE
         );
         registerPlugin(RichNotificationPlugin.class);
-        registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         RichNotificationPlugin.handleLaunchIntent(getIntent());
 

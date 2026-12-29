@@ -8,6 +8,7 @@ import { NativePushBridge } from "@/components/NativePushBridge";
 import { BackButtonManager } from "@/components/BackButtonManager";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { AppControlGate } from "@/components/AppControlGate";
+import { SocialReturn } from "@/components/auth/SocialReturn";
 
 const primary = "inline-flex items-center justify-center rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white hover:bg-brand-800";
 
@@ -70,6 +71,7 @@ function RootComponent() {
             <NativePushBridge />
             <BackButtonManager />
             <OfflineBanner />
+            <SocialReturn />
             <AppControlGate>
               <AuthGuard>
                 <Outlet />

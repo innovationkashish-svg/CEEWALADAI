@@ -3,8 +3,8 @@ import { useState, useEffect, useRef } from "react";
 import { Lock, Mail } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthDivider, AuthError } from "@/components/auth/AuthUI";
-import { GoogleButton, GOOGLE_SIGN_IN_ENABLED } from "@/components/auth/GoogleButton";
+import { TextField, PasswordToggle, PrimaryButton, AuthShell, AuthError } from "@/components/auth/AuthUI";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -96,12 +96,7 @@ function LoginPage() {
       title="Welcome back"
       subtitle="Sign in to keep your CEE progress safe."
     >
-      {GOOGLE_SIGN_IN_ENABLED && (
-        <>
-          <GoogleButton label="Continue with Google" onSignedIn={() => navigate({ to: "/", replace: true })} />
-          <AuthDivider text="or sign in with email" />
-        </>
-      )}
+      <SocialButtons verb="Continue" divider="or sign in with email" />
 
       <AuthError message={errorMsg} />
 

@@ -6,7 +6,7 @@
  */
 const TABLES = [
   "users", "auth_otps", "app_settings", "notes", "push_tokens", "notification_logs", "cee_attempts",
-  "cee_institute_tests", "community_posts", "community_comments", "community_likes", "google_app_handoffs",
+  "cee_institute_tests", "community_posts", "community_comments", "community_likes", "social_accounts", "social_tickets",
 ];
 
 export const SCHEMA_SQL = `
@@ -15,7 +15,7 @@ SELECT pg_advisory_xact_lock(727401);
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
+  email TEXT UNIQUE,
   phone TEXT NOT NULL DEFAULT '',
   password TEXT NOT NULL,
   avatar_url TEXT NOT NULL DEFAULT '',
@@ -143,8 +143,20 @@ CREATE TABLE IF NOT EXISTS community_likes (
   PRIMARY KEY (post_id, user_id)
 );
 
-CREATE TABLE IF NOT EXISTS google_app_handoffs (
-  code_hash TEXT PRIMARY KEY,
+-- Google, Facebook and TikTok accounts that sign in to a student account.
+CREATE TABLE IF NOT EXISTS social_accounts (
+  provider TEXT NOT NULL,
+  provider_user_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (provider, provider_user_id)
+);
+CREATE INDEX IF NOT EXISTS social_accounts_user_idx ON social_accounts (user_id);
+
+-- One-time tickets of sign-ins in progress; kept 10 minutes.
+CREATE TABLE IF NOT EXISTS social_tickets (
+  ticket_hash TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
   profile TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -152,6 +164,11 @@ CREATE TABLE IF NOT EXISTS google_app_handoffs (
 ${TABLES.map((table) => `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`).join("\n")}
 
 DO $$ BEGIN
+  -- TikTok gives no email address, so an account can exist without one.
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+             AND table_name = 'users' AND column_name = 'email' AND is_nullable = 'NO') THEN
+    ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'app_settings' AND policyname = 'app_settings_public_read') THEN
     CREATE POLICY app_settings_public_read ON app_settings FOR SELECT USING (true);
   END IF;

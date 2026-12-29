@@ -1,13 +1,14 @@
 PRIVACY POLICY FOR CEE WALA DAI
 
-Last updated: December 28, 2026
+Last updated: December 29, 2026
 App package: com.ceewaladai.app
 Contact: contact.pranamsoftware@gmail.com
 
 1. WHAT WE COLLECT
 - Account: your name, email address and, if you add it, your phone number and photo.
 - Password: stored only as a one-way hash. We cannot read it.
-- Google sign-in (optional): the name, email address and photo on your Google account.
+- Google, Facebook or TikTok sign-in (optional): an ID for your account there and your name, plus your
+  email address (Google and Facebook) and photo (Google). We can't see your password, friends or posts.
 - Device: an ID for the phone and the browser you sign in on, used to keep an account to one of each.
 - Practice: the title, score and time of finished tests, used for the leaderboard.
 - Community: the posts, photos, comments and likes you add. "Anonymous" hides your name from other
@@ -22,11 +23,13 @@ To sign you in, show your progress and the leaderboard, run the community, send 
 you allow, and stop accounts being shared or abused. We do not sell your data or show ads.
 
 3. WHO PROCESSES IT
-Our hosting (Vercel), database and photo storage (Supabase), Google sign-in and Firebase notifications, and our email provider for password resets. Their servers may be outside Nepal.
+Our hosting (Vercel), database and photo storage (Supabase), Google, Facebook or TikTok if you
+sign in with them, Firebase notifications, and our email provider for password resets. Their servers may be outside Nepal.
 
 4. YOUR CHOICES
 You can change your name, photo and password in the app. To get a copy of your data or delete your
-account, email contact.pranamsoftware@gmail.com from your registered address. We delete accounts,
+account, email contact.pranamsoftware@gmail.com from your registered address. If you signed up with
+TikTok or Facebook, tell us your name in the app and which one you use. We delete accounts,
 with their scores, posts and comments, within 30 days of the request.
 
 5. CHILDREN

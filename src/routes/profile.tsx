@@ -142,7 +142,7 @@ function EditSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { changePassword } = useAuth();
+  const { user, changePassword } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [error, setError] = useState("");
@@ -168,7 +168,7 @@ function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <label className="block text-sm font-semibold text-slate-700">New password
           <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" className={field} />
         </label>
-        <p className="text-[13px] text-slate-500">At least 6 characters. Signed up with Google? <Link to="/forgot-password" className="font-semibold text-brand-700">Set a password by email</Link> instead.</p>
+        <p className="text-[13px] text-slate-500">At least 6 characters. {user?.email ? <>Signed up with Google or Facebook? You can <Link to="/forgot-password" className="font-semibold text-brand-700">set a password by email</Link>.</> : "You sign in with TikTok or Facebook, so you don't need a password."}</p>
         {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
         <button disabled={busy || !current || !next} className={`${btnPrimary} w-full`}>{busy ? "Saving…" : "Change password"}</button>
       </form>
