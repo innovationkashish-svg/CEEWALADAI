@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@/lib/apiClient";
 
@@ -12,36 +12,19 @@ export type SocialProvider = "google" | "facebook" | "tiktok";
 export const SOCIAL_NAMES: Record<SocialProvider, string> = { google: "Google", facebook: "Facebook", tiktok: "TikTok" };
 
 const PENDING_KEY = "ceewala_social_pending";
-const PROVIDERS_KEY = "ceewala_social_providers";
 const MAX_AGE_MS = 10 * 60 * 1000;
 
 const isProvider = (value: unknown): value is SocialProvider => typeof value === "string" && value in SOCIAL_NAMES;
 const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-function savedProviders(): SocialProvider[] {
-  try {
-    const list: unknown = JSON.parse(localStorage.getItem(PROVIDERS_KEY) || "[]");
-    return Array.isArray(list) ? list.filter(isProvider) : [];
-  } catch { return []; }
-}
+export const SOCIAL_PROVIDERS = Object.keys(SOCIAL_NAMES) as SocialProvider[];
 
-/** The providers set up on the server. The last answer is remembered so the buttons don't jump in. */
-export function useSocialProviders() {
-  const [providers, setProviders] = useState(savedProviders);
-  useEffect(() => {
-    let active = true;
-    fetch(apiUrl("/api/social-providers"), { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { providers?: unknown } | null) => {
-        if (!active || !Array.isArray(data?.providers)) return;
-        const list = data.providers.filter(isProvider);
-        setProviders(list);
-        try { localStorage.setItem(PROVIDERS_KEY, JSON.stringify(list)); } catch { /* storage blocked */ }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
-  return providers;
+/** Whether the server has this provider's keys. Asked on each tap, so a button works as soon as they are added. */
+export async function isProviderReady(provider: SocialProvider): Promise<boolean> {
+  const response = await fetch(apiUrl("/api/social-providers"), { cache: "no-store" });
+  const data = await response.json() as { providers?: unknown };
+  if (!response.ok || !Array.isArray(data.providers)) throw new Error("The server didn't say which sign-ins are ready");
+  return data.providers.includes(provider);
 }
 
 /** Opens the provider's sign-in page. In the app, `onClosed` runs when the student closes the browser. */

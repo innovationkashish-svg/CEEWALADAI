@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { AuthDivider, AuthError } from "@/components/auth/AuthUI";
-import { SOCIAL_NAMES, setSocialProblem, startSocialSignIn, useSocialProblem, useSocialProviders, type SocialProvider } from "@/lib/socialSignIn";
+import { isProviderReady, SOCIAL_NAMES, SOCIAL_PROVIDERS, setSocialProblem, startSocialSignIn, useSocialProblem, type SocialProvider } from "@/lib/socialSignIn";
 
 const LOGOS: Record<SocialProvider, ReactNode> = {
   google: (
@@ -24,10 +24,10 @@ const LOGOS: Record<SocialProvider, ReactNode> = {
   ),
 };
 
-/** "Continue with Google / Facebook / TikTok", above the email form. Shows only what the server has set up. */
+/** "Continue with Google / Facebook / TikTok", above the email form. One without keys yet says it's coming soon. */
 export function SocialButtons({ verb, divider }: { verb: string; divider: string }) {
-  const providers = useSocialProviders();
   const problem = useSocialProblem();
+  const [soon, setSoon] = useState<SocialProvider | null>(null);
   const [opening, setOpening] = useState<SocialProvider | null>(null);
 
   // The browser's Back button can bring this page back exactly as it was left.
@@ -37,13 +37,13 @@ export function SocialButtons({ verb, divider }: { verb: string; divider: string
     return () => window.removeEventListener("pageshow", reset);
   }, []);
 
-  if (!providers.length) return <AuthError message={problem} />;
-
   const start = async (provider: SocialProvider) => {
     if (navigator.onLine === false) { setSocialProblem("You're offline. Connect to the internet to sign in."); return; }
     setSocialProblem("");
+    setSoon(null);
     setOpening(provider);
     try {
+      if (!(await isProviderReady(provider))) { setSoon(provider); setOpening(null); return; }
       await startSocialSignIn(provider, () => setOpening(null));
     } catch (error) {
       console.error("Social sign-in didn't open:", error);
@@ -56,7 +56,7 @@ export function SocialButtons({ verb, divider }: { verb: string; divider: string
     <>
       <AuthError message={problem} />
       <div className="space-y-2.5">
-        {providers.map((provider) => (
+        {SOCIAL_PROVIDERS.map((provider) => (
           <button
             key={provider}
             type="button"
@@ -69,6 +69,9 @@ export function SocialButtons({ verb, divider }: { verb: string; divider: string
           </button>
         ))}
       </div>
+      <p role="status" className={soon ? "mt-3 rounded-xl bg-brand-50 px-3 py-2.5 text-center text-[13px] font-medium text-brand-800" : ""}>
+        {soon && `${SOCIAL_NAMES[soon]} sign-in is coming soon. Please use your email for now.`}
+      </p>
       <AuthDivider text={divider} />
     </>
   );
