@@ -32,7 +32,11 @@ const EMAIL_LOGO_URL = env("EMAIL_LOGO_URL");
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const PASSWORD_PREFIX = "scrypt";
 const NOTIFICATION_CHANNEL = "cee-wala-dai-alerts";
-const NOTIFICATION_SOUND_FILE = "cee_alert.wav";
+// The sound in android/app/src/main/res/raw, without its extension (Android 7; newer phones use the channel's sound).
+const NOTIFICATION_SOUND = "cee_alert";
+/** Phones pushed to at once, and when to stop so the reply still beats the 30-second function limit. */
+const PUSH_PARALLEL = 50;
+const PUSH_DEADLINE_MS = 20_000;
 
 type DbUser = RowDataPacket & {
   id: string;
@@ -206,6 +210,7 @@ const getFirebaseAccessToken = async () => {
 
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
+    signal: AbortSignal.timeout(6000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -252,7 +257,7 @@ const sendFirebasePushToToken = async (
           priority: "HIGH",
           notification: {
             channel_id: NOTIFICATION_CHANNEL,
-            sound: NOTIFICATION_SOUND_FILE,
+            sound: NOTIFICATION_SOUND,
             icon: "ic_stat_cee",
             color: "#6D28D9",
             ...(notification.image ? { image: notification.image } : {}),
@@ -1019,6 +1024,9 @@ export const createApiApp = async () => {
     const audience = req.body?.audience === "selected" ? "selected" : "all";
     const userIds = (Array.isArray(req.body?.userIds) ? req.body.userIds : []).map((item: unknown) => String(item)).filter(Boolean);
     const screen = String(req.body?.screen || "home").trim().slice(0, 60);
+    // The page a tap opens. Only pages inside the app: "/battle", never "//other-site" or a web address.
+    const rawLink = String(req.body?.link || "").trim();
+    const link = /^\/(?![\/\\])\S*$/.test(rawLink) ? rawLink.slice(0, 300) : "/";
     const rawImageUrl = String(req.body?.imageUrl || "").trim();
     const imageUrl = rawImageUrl.startsWith("https://") && !/\s/.test(rawImageUrl) ? rawImageUrl.slice(0, 1000) : "";
 
@@ -1054,34 +1062,39 @@ export const createApiApp = async () => {
     const errors: string[] = [];
 
     if (hasFirebasePushCredentials()) {
-      for (const token of tokens) {
-        try {
-          await sendFirebasePushToToken(token, {
-            title,
-            body,
-            image: imageUrl || undefined,
-            data: {
-              type: "admin-broadcast",
-              screen,
-              notificationId,
-            },
-          });
-          sent += 1;
-        } catch (error) {
-          failed += 1;
-          const errorMessage = error instanceof Error ? error.message : "FCM send failed";
-          if (/UNREGISTERED|registration-token-not-registered|Requested entity was not found/i.test(errorMessage)) await execute("DELETE FROM push_tokens WHERE token = ?", [token]);
-          if (errors.length < 3) {
-            errors.push(errorMessage);
+      const deadline = Date.now() + PUSH_DEADLINE_MS;
+      const uninstalled: string[] = [];
+      const note = (error: unknown) => { if (errors.length < 3) errors.push(error instanceof Error ? error.message : "FCM send failed"); };
+      try {
+        await getFirebaseAccessToken(); // once, before the phones share it; a wrong key stops here
+        let next = 0;
+        const worker = async () => {
+          while (next < tokens.length && Date.now() < deadline) {
+            const token = tokens[next++];
+            try {
+              await sendFirebasePushToToken(token, { title, body, image: imageUrl || undefined, data: { type: "system", link, notificationId, sentAt } });
+              sent += 1;
+            } catch (error) {
+              if (/UNREGISTERED|registration-token-not-registered|Requested entity was not found/i.test(String(error))) uninstalled.push(token);
+              else { failed += 1; note(error); }
+            }
           }
-        }
+        };
+        await Promise.all(Array.from({ length: Math.min(PUSH_PARALLEL, tokens.length) }, worker));
+        if (next < tokens.length) { failed += tokens.length - next; note(new Error(`Ran out of time with ${tokens.length - next} phones left`)); }
+      } catch (error) {
+        failed = tokens.length;
+        note(error);
       }
+      if (uninstalled.length) await execute("DELETE FROM push_tokens WHERE token = ANY(?::text[])", [uninstalled]);
     }
 
     const credentialMissing = !hasFirebasePushCredentials();
     const message = credentialMissing
       ? "Saved for students who have the app open. Set FIREBASE_SERVICE_ACCOUNT_JSON to also reach closed phones."
-      : `Push notification sent to ${sent} device${sent === 1 ? "" : "s"}${failed ? `, ${failed} failed` : ""}.`;
+      : !tokens.length
+        ? "Saved, but no phone can receive pushes yet. A phone joins when a student opens the app and allows notifications."
+        : `Push notification sent to ${sent} phone${sent === 1 ? "" : "s"}${failed ? `, ${failed} failed (${(errors[0] || "").slice(0, 160)})` : ""}.`;
     await execute(
       `INSERT INTO notification_logs (id, title, body, audience, screen, target_user_ids, total_devices, sent_count, failed_count, credential_missing, errors, sent_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

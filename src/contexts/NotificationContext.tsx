@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchRemoteSettings, keepFresh } from "@/lib/remoteSettings";
-import { showTrayNotification } from "@/lib/nativeTray";
+import { pushReachesThisPhone, showTrayNotification } from "@/lib/nativeTray";
 
 /* ── Types ─────────────────────────────────────────────── */
 export type NotificationType = "quiz" | "note" | "system";
@@ -102,7 +102,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (wasSeen(user.id, item.id)) return;
       rememberSeen(user.id, item.id);
       setNotifications(prev => prev.some(n => n.id === item.id) ? prev : [item, ...prev].slice(0, 50));
-      if ((window as any).Capacitor?.isNativePlatform?.()) void showTrayNotification({ id: item.id, title: item.title, body: item.body, link: item.link, imageUrl: value.imageUrl || undefined });
+      if ((window as any).Capacitor?.isNativePlatform?.()) { if (!pushReachesThisPhone()) void showTrayNotification({ id: item.id, title: item.title, body: item.body, link: item.link, imageUrl: value.imageUrl || undefined }); }
       else if ("Notification" in window && window.Notification.permission === "granted") new window.Notification(item.title, { body: item.body, icon: "/logo.png", badge: "/logo.png", data: { url: item.link || "/" } });
     };
     let active = true;

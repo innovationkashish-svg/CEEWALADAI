@@ -66,8 +66,9 @@ export function AdminAppControl() {
       const notificationId = `push_${Date.now()}`;
       const event = { id: notificationId, title: form.pushTitle.trim(), message: form.pushMessage.trim(), type: "system", link: form.pushActionUrl || "/", imageUrl: form.pushImage || "", audience: "all", sentAt: new Date().toISOString() };
       await saveAppSetting("notification_broadcast", event);
-      const delivery = await sendBackgroundPush({ title: event.title, body: event.message, imageUrl: form.pushImage?.trim() || undefined, audience: "all", screen: form.pushActionUrl || "home", notificationId });
-      toast.success(delivery?.message || "Notification sent");
+      const delivery = await sendBackgroundPush({ title: event.title, body: event.message, imageUrl: form.pushImage?.trim() || undefined, audience: "all", link: event.link, notificationId });
+      const message = delivery?.message || "Notification sent";
+      if (delivery?.credentialMissing || delivery?.failed || !delivery?.sent) toast.warning(message, { duration: 10000 }); else toast.success(message);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not send the notification");
     }
@@ -87,7 +88,7 @@ export function AdminAppControl() {
 
       <AppUpdatePanel form={form} onChange={change} />
 
-      <div className="rounded-2xl border border-emerald-200 bg-white p-4"><h3 className="mb-1 flex items-center gap-2 font-black"><BellRing className="h-5 w-5 text-emerald-600" /> Push Notification</h3><p className="mb-3 text-xs text-slate-500">Shows an instant in-app banner, browser notification, and Android local notification when permission is granted.</p><div className="space-y-3"><SettingsToggle label="Keep notification banner active" value={form.pushBannerEnabled} onChange={v => void update("pushBannerEnabled", v)} /><SettingsField label="Notification title" value={form.pushTitle} onChange={v => void update("pushTitle", v)} /><SettingsField label="Message" value={form.pushMessage} onChange={v => void update("pushMessage", v)} /><div className="grid gap-3 sm:grid-cols-2"><SettingsField label="Image URL" value={form.pushImage} onChange={v => void update("pushImage", v)} /><SettingsField label="Open URL" value={form.pushActionUrl} onChange={v => void update("pushActionUrl", v)} /></div><button onClick={sendPush} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white"><Send className="h-4 w-4" /> Send & Activate Push</button></div></div>
+      <div className="rounded-2xl border border-emerald-200 bg-white p-4"><h3 className="mb-1 flex items-center gap-2 font-black"><BellRing className="h-5 w-5 text-emerald-600" /> Push Notification</h3><p className="mb-3 text-xs text-slate-500">Goes to every phone that has the app and allows notifications, even when the app is closed. Students on the website see it while the site is open.</p><div className="space-y-3"><SettingsToggle label="Keep notification banner active" value={form.pushBannerEnabled} onChange={v => void update("pushBannerEnabled", v)} /><SettingsField label="Notification title" value={form.pushTitle} onChange={v => void update("pushTitle", v)} /><SettingsField label="Message" value={form.pushMessage} onChange={v => void update("pushMessage", v)} /><div className="grid gap-3 sm:grid-cols-2"><SettingsField label="Image URL" value={form.pushImage} onChange={v => void update("pushImage", v)} /><SettingsField label="Page to open" placeholder="/battle or /community" value={form.pushActionUrl} onChange={v => void update("pushActionUrl", v)} /></div><button onClick={sendPush} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white"><Send className="h-4 w-4" /> Send & Activate Push</button></div></div>
     </section>
   );
 }

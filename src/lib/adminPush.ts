@@ -28,6 +28,6 @@ export async function saveAppSetting(key: "app_control" | "notification_broadcas
   return adminApiRequest("/api/app-setting", { key, value: JSON.stringify(value) });
 }
 
-export async function sendBackgroundPush(input: { title: string; body: string; imageUrl?: string; audience?: "all" | "selected"; screen?: string; userIds?: string[]; notificationId?: string }) {
+export async function sendBackgroundPush(input: { title: string; body: string; imageUrl?: string; audience?: "all" | "selected"; link?: string; userIds?: string[]; notificationId?: string }) {
   return adminApiRequest("/api/sendPushNotification", input);
 }

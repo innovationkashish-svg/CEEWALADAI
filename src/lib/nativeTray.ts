@@ -15,6 +15,9 @@ const RichNotification = registerPlugin<RichNotificationPlugin>("RichNotificatio
 
 const CHANNEL_ID = "cee-wala-dai-alerts";
 const SHOWN_KEY = "ceewala_tray_shown_ids";
+export const PUSH_TOKEN_KEY = "ceewala-push-token";
+/** True when Firebase delivers to this phone, so the app must not show the same announcement again. */
+export const pushReachesThisPhone = () => Capacitor.isPluginAvailable("PushNotifications") && Boolean(localStorage.getItem(PUSH_TOKEN_KEY));
 let channelReady: Promise<void> | null = null;
 
 function alreadyShown(id: string): boolean {
