@@ -7,7 +7,7 @@
 const TABLES = [
   "users", "auth_otps", "app_settings", "notes", "push_tokens", "notification_logs", "cee_attempts",
   "cee_institute_tests", "community_posts", "community_comments", "community_likes", "social_accounts", "social_tickets",
-  "community_reports", "community_blocks",
+  "community_reports", "community_blocks", "rate_limits",
 ];
 
 export const SCHEMA_SQL = `
@@ -188,6 +188,13 @@ CREATE TABLE IF NOT EXISTS social_tickets (
   challenge TEXT NOT NULL,
   profile TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- How often something was tried (sign-ins, codes). Keys are scrambled, so no internet address or email is stored.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 0,
+  reset_at TIMESTAMPTZ NOT NULL
 );
 
 ${TABLES.map((table) => `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;`).join("\n")}

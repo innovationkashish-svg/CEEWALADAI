@@ -1,10 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { apiUrl } from "@/lib/apiClient";
-import { rememberAdminPin } from "@/lib/adminPush";
+import { adminLogin } from "@/lib/adminPush";
 
-/** Admin lock: a password checked by the server (/api/admin/login), so it never ships in the app bundle. */
+/** Admin lock: a password checked by the server, so it never ships in the website's files. */
 export function AdminPasswordLock({ title, children }: { title: string; children: ReactNode }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -18,25 +17,11 @@ export function AdminPasswordLock({ title, children }: { title: string; children
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(apiUrl("/api/admin/login"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: "ceeadmin", password }),
-      });
-      if (res.ok) {
-        rememberAdminPin(password);
-        setUnlocked(true);
-      } else {
-        const data = await res.json().catch(() => null);
-        setError(
-          res.status === 401 ? "Wrong password. Please try again."
-          : res.status === 429 ? "Too many attempts. Wait 15 minutes and try again."
-          : data?.message || "Could not sign in. Try again.",
-        );
-        setPassword("");
-      }
-    } catch {
-      setError("Server not reachable. Check your connection.");
+      await adminLogin(password);
+      setUnlocked(true);
+    } catch (e) {
+      setPassword("");
+      setError(e instanceof TypeError ? "Server not reachable. Check your connection." : e instanceof Error ? e.message : "Could not sign in. Try again.");
     } finally {
       setBusy(false);
     }

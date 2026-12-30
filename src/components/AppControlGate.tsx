@@ -17,7 +17,7 @@ export function AppControlGate({ children }: { children: ReactNode }) {
   // Only the Android app, only when the offered version is newer than this phone's, and only with a link that works.
   const offerUpdate = import.meta.env.VITE_STORE !== "play" && settings.updateDialogEnabled && /^https:\/\//i.test(settings.updateUrl) && Boolean(installed) && isNewer(settings.updateVersion, installed);
   const [bannerDismissed, setBannerDismissed] = useState(true);
-  const isAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+  const isAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/p1c10");
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px)");

@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ExternalLink, LayoutDashboard } from "lucide-react";
 import { AdminPasswordLock } from "@/components/AdminPasswordLock";
+import { adminPasswordIsWeak } from "@/lib/adminPush";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminAppControl } from "@/components/admin/AdminAppControl";
@@ -12,11 +12,6 @@ import { AdminInstituteTests } from "@/components/admin/AdminInstituteTests";
 import { AdminPapers } from "@/components/admin/AdminPapers";
 import { AdminUsers } from "@/components/admin/AdminUsers";
 import { SECTIONS, type ToolId } from "@/components/admin/adminSections";
-
-export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin — CEE Wala Dai" }] }),
-  component: AdminPage,
-});
 
 const TOOLS = SECTIONS.flatMap((s) => s.tools);
 
@@ -32,7 +27,8 @@ function ToolView({ tool }: { tool: ToolId }) {
   }
 }
 
-function AdminPage() {
+/** The whole admin panel, loaded only by its own page (src/routes/p1c10.tsx). */
+export default function AdminPage() {
   const [tool, setTool] = useState<ToolId | null>(null);
   const open = (next: ToolId | null) => { setTool(next); window.scrollTo({ top: 0 }); };
   const current = TOOLS.find((t) => t.id === tool);
@@ -64,6 +60,11 @@ function AdminPage() {
         </header>
 
         <main className="mx-auto max-w-6xl p-4 lg:p-8">
+          {adminPasswordIsWeak() && (
+            <p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              <b>Your admin password is easy to guess.</b> Anyone who guesses it can see your students and message them. Set a longer one with letters and numbers in ADMIN_PASSWORD on Vercel, then redeploy.
+            </p>
+          )}
           <ErrorBoundary key={tool ?? "home"}>
             {tool ? <div className="rounded-2xl bg-white p-4 sm:p-6"><ToolView tool={tool} /></div> : <AdminDashboard onOpen={(_, t) => open(t)} />}
           </ErrorBoundary>

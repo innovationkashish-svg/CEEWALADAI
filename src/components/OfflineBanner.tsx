@@ -16,7 +16,7 @@ export function OfflineBanner() {
     }, 4000);
     return () => window.clearTimeout(timer);
   }, [online]);
-  if (online || pathname === "/downloads" || pathname.startsWith("/admin")) return null;
+  if (online || pathname === "/downloads" || pathname.startsWith("/p1c10")) return null;
   return (
     <div className="fixed inset-x-0 top-0 z-[80] flex justify-center px-3" style={{ paddingTop: "max(6px, env(safe-area-inset-top))" }}>
       <Link to={"/downloads" as never} className="flex items-center gap-2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur">

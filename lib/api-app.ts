@@ -1,5 +1,5 @@
 import express from "express";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { createHash, createHmac, createSign, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "crypto";
 import type { Request, Response, NextFunction } from "express";
 import type { RowDataPacket } from "./db.js";
@@ -91,7 +91,7 @@ const createOtpCode = () => String(randomInt(100000, 1000000));
 const createTemporaryPassword = () => `CEE${randomBytes(5).toString("hex").toUpperCase()}`;
 
 type EmailTemplate = { heading: string; code: string; message: string };
-let smtpTransporter: nodemailer.Transporter | null = null;
+let smtpTransporter: Transporter | null = null;
 const getSmtpTransporter = () => {
   if (!SMTP_USER || !SMTP_PASS) throw new Error("Email is not configured. Set SMTP_USER and SMTP_PASS.");
   smtpTransporter ??= nodemailer.createTransport({
@@ -337,25 +337,47 @@ const verifyAndBindUserDevice = async (user: DbUser, deviceId: string, deviceLab
   return { ok: true, status: 200, message: "Device verified" };
 };
 
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const checkLoginRateLimit = (req: Request, res: Response) => {
-  const key = req.ip || req.socket.remoteAddress || "unknown";
-  const now = Date.now();
-  const current = loginAttempts.get(key);
+// ---- Attempt limits -----------------------------------------------------------------------------
+// Counted in the database, because Vercel runs several copies of this server and restarts them often.
+// Phones on one mobile network or in one classroom share an internet address, so limits per address are
+// generous for students; the strict ones are per account.
+const MINUTES = 60;
+type Limit = { key: string; max: number; seconds: number };
 
-  if (!current || current.resetAt < now) {
-    loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
-    return true;
-  }
-
-  if (current.count >= 10) {
-    res.status(429).json({ success: false, message: "Too many login attempts. Try again later." });
-    return false;
-  }
-
-  current.count += 1;
-  return true;
+/** Where the request came from. Vercel sets x-real-ip itself, so a visitor can't fake it there. */
+const clientAddress = (req: Request) => {
+  const address = (process.env.VERCEL && String(req.headers["x-real-ip"] || "").trim()) || req.socket.remoteAddress || "unknown";
+  // One home or phone gets a whole block of IPv6 addresses, so the block counts as one.
+  return address.includes(":") && !address.includes(".") ? address.split(":").slice(0, 4).join(":") : address;
 };
+const limit = (name: string, who: string, max: number, minutes: number): Limit =>
+  ({ key: createHmac("sha256", `rate-limit:${AUTH_SECRET}`).update(`${name}:${who}`).digest("base64url"), max, seconds: minutes * MINUTES });
+
+/** Counts one try against each limit. Answers 429 and returns false when any is used up. */
+const withinLimits = async (res: Response, limits: Limit[], message: string) => {
+  if (randomInt(100) === 0) await execute("DELETE FROM rate_limits WHERE reset_at < NOW()");
+  let allowed = true;
+  for (const { key, max, seconds } of limits) {
+    const row = await queryOne(
+      `INSERT INTO rate_limits (key, count, reset_at) VALUES (?, 1, NOW() + ?::int * INTERVAL '1 second')
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_at < NOW() THEN 1 ELSE rate_limits.count + 1 END,
+         reset_at = CASE WHEN rate_limits.reset_at < NOW() THEN EXCLUDED.reset_at ELSE rate_limits.reset_at END
+       RETURNING count`,
+      [key, seconds],
+    );
+    if (Number(row?.count || 0) > max) allowed = false;
+  }
+  if (!allowed) res.status(429).json({ success: false, message });
+  return allowed;
+};
+/** The try was a real sign-in, so it doesn't count. */
+const giveBack = (limits: Limit[]) =>
+  execute("UPDATE rate_limits SET count = GREATEST(count - 1, 0) WHERE key = ANY(?::text[])", [limits.map((item) => item.key)]);
+const TRY_LATER = "Too many attempts. Please wait 15 minutes and try again.";
+
+/** Short, or only digits, or only letters. */
+const isWeakPassword = (value: string) => value.length < 12 || /^\d+$/.test(value) || /^[a-z]+$/i.test(value);
 
 const signAdminPayload = (encodedPayload: string) =>
   createHmac("sha256", `admin-session:${AUTH_SECRET}`).update(encodedPayload).digest("base64url");
@@ -595,7 +617,8 @@ export const createApiApp = async () => {
     res.setHeader("Content-Security-Policy", `default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; ${scriptSrc}; style-src 'self' 'unsafe-inline'; connect-src 'self' https: ws:; frame-src https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://youtube-nocookie.com https://youtu.be; object-src 'none'; base-uri 'self'; frame-ancestors 'self'`);
     next();
   });
-  app.use(express.json({ limit: "22mb" }));
+  // Photos and PDFs go straight to storage; the biggest request here is a test with 300 questions.
+  app.use(express.json({ limit: "4mb" }));
   app.use(requireStudentForClaimedUser);
 
   app.get("/api/health", asyncHandler(async (_req, res) => {
@@ -605,21 +628,23 @@ export const createApiApp = async () => {
 
   // ── Accounts ──────────────────────────────────────────────────
   app.post("/api/admin/login", asyncHandler(async (req, res) => {
-    if (!checkLoginRateLimit(req, res)) return;
     if (!AUTH_SECRET || ADMIN_PASSWORD.length < MIN_ADMIN_PASSWORD) {
       res.status(503).json({ success: false, message: `Set AUTH_SECRET and an ADMIN_PASSWORD of at least ${MIN_ADMIN_PASSWORD} characters on the server first.` });
       return;
     }
+    const limits = [limit("admin", clientAddress(req), 10, 15)];
+    if (!(await withinLimits(res, limits, TRY_LATER))) return;
     if (text(req.body?.username, 60) !== ADMIN_USERNAME || !safeEqual(String(req.body?.password || ""), ADMIN_PASSWORD)) {
       res.status(401).json({ success: false, message: "Invalid admin credentials" });
       return;
     }
-    res.json({ success: true, session: { role: "admin", username: ADMIN_USERNAME, token: createAdminToken() } });
+    await giveBack(limits);
+    res.json({ success: true, session: { role: "admin", username: ADMIN_USERNAME, token: createAdminToken(), weakPassword: isWeakPassword(ADMIN_PASSWORD) } });
   }));
 
   // Simple signup: name, email and password create the account straight away (no OTP email).
   app.post("/api/signup", asyncHandler(async (req, res) => {
-    if (!checkLoginRateLimit(req, res)) return;
+    if (!(await withinLimits(res, [limit("signup", clientAddress(req), 60, 60)], "Too many new accounts from this network. Please try again in an hour."))) return;
     const { name, email, phone, password, deviceId, deviceLabel } = req.body || {};
     const trimmedName = String(name || "").trim().replace(/\s+/g, " ").slice(0, 120);
     const normalizedEmail = normalizeEmail(String(email || ""));
@@ -661,7 +686,7 @@ export const createApiApp = async () => {
       return;
     }
 
-    const id = `u${Date.now()}`;
+    const id = createId("u");
     const inserted = await execute(
       "INSERT INTO users (id, name, email, phone, password) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id",
       [id, trimmedName, normalizedEmail, normalizedPhone, hashPassword(String(password))],
@@ -683,6 +708,8 @@ export const createApiApp = async () => {
       res.status(400).json({ success: false, message: "Email is required" });
       return;
     }
+    const limits = [limit("reset-mail", normalizedEmail, 3, 15), limit("reset-mail-from", clientAddress(req), 30, 15)];
+    if (!(await withinLimits(res, limits, "You've asked for several codes already. Please wait 15 minutes and try again."))) return;
     const user = await queryOne<DbUser>("SELECT * FROM users WHERE email = ?", [normalizedEmail]);
     if (!user) {
       res.status(404).json({ success: false, message: "Email is not registered" });
@@ -708,6 +735,8 @@ export const createApiApp = async () => {
       return;
     }
 
+    const limits = [limit("reset-code", normalizedEmail, 10, 15), limit("reset-code-from", clientAddress(req), 100, 15)];
+    if (!(await withinLimits(res, limits, TRY_LATER))) return;
     const verification = await verifyOtp(normalizedEmail, otp);
     if (!verification.ok) {
       res.status(verification.status).json({ success: false, message: verification.message });
@@ -741,14 +770,21 @@ export const createApiApp = async () => {
 
     const normalizedEmail = normalizeEmail(loginIdentifier);
     const normalizedPhone = normalizePhoneNumber(loginIdentifier);
+    const from = clientAddress(req);
     const user = await queryOne<DbUser>(
       "SELECT * FROM users WHERE email = ? OR (? <> '' AND phone = ?) ORDER BY (email = ?) DESC LIMIT 1",
       [normalizedEmail, normalizedPhone, normalizedPhone, normalizedEmail],
     );
+    // Per account from one place (a guesser there can't lock the student out elsewhere), per account overall, per place.
+    const account = user ? String(user.id) : normalizedEmail;
+    const limits = [limit("login", `${account}|${from}`, 10, 15), limit("login-account", account, 60, 15), limit("login-from", from, 200, 15)];
+    if (!(await withinLimits(res, limits, TRY_LATER))) return;
     if (!user || !verifyPassword(String(password), String(user.password || ""))) {
       res.status(401).json({ success: false, message: "Invalid credentials" });
       return;
     }
+
+    await giveBack(limits);
 
     if (String(user.status || "active") === "blocked") {
       res.status(403).json({ success: false, message: "Your account is blocked. Contact CEE Wala Dai." });
@@ -942,6 +978,7 @@ export const createApiApp = async () => {
     let nextPassword = current.password;
     if (password) {
       const currentPassword = String(req.body?.currentPassword || "");
+      if (!(await withinLimits(res, [limit("change-password", String(id), 10, 15)], TRY_LATER))) return;
       if (!currentPassword || !verifyPassword(currentPassword, String(current.password || ""))) {
         res.status(400).json({ success: false, message: "Current password is incorrect" });
         return;

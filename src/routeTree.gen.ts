@@ -7,7 +7,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AdminRouteImport } from './routes/p1c10'
 import { Route as BattleRouteImport } from './routes/battle'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as DownloadsRouteImport } from './routes/downloads'
@@ -23,8 +23,8 @@ const IndexRoute = IndexRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+  id: '/p1c10',
+  path: '/p1c10',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BattleRoute = BattleRouteImport.update({
@@ -70,7 +70,7 @@ const SignupRoute = SignupRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/p1c10': typeof AdminRoute
   '/battle': typeof BattleRoute
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
@@ -82,7 +82,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/p1c10': typeof AdminRoute
   '/battle': typeof BattleRoute
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
@@ -95,7 +95,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/p1c10': typeof AdminRoute
   '/battle': typeof BattleRoute
   '/community': typeof CommunityRoute
   '/downloads': typeof DownloadsRoute
@@ -107,10 +107,10 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  fullPaths: | '/' | '/p1c10' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
   fileRoutesByTo: FileRoutesByTo
-  to: | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
-  id: '__root__' | '/' | '/admin' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  to: | '/' | '/p1c10' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
+  id: '__root__' | '/' | '/p1c10' | '/battle' | '/community' | '/downloads' | '/delete-account' | '/forgot-password' | '/login' | '/profile' | '/signup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -135,10 +135,10 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
+    '/p1c10': {
+      id: '/p1c10'
+      path: '/p1c10'
+      fullPath: '/p1c10'
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
