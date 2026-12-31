@@ -602,8 +602,23 @@ export const createApiApp = async () => {
 
   const app = express();
   app.disable("x-powered-by");
+
+  // Allowed browser/app origins. The Android APK's WebView uses capacitor://localhost.
+  // SITE_URL overrides the default Vercel address when the site moves to a custom domain.
+  const allowedOrigins = new Set([
+    (env("SITE_URL") || "https://ceewaladai.vercel.app").replace(/\/+$/, ""),
+    "capacitor://localhost",   // Capacitor Android WebView
+    "https://localhost",       // Capacitor iOS / local HTTPS dev
+    "http://localhost:5173",   // Vite dev server
+    "http://localhost:3002",   // Express dev server
+  ]);
+
   app.use((req, res, next) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+    const origin = String(req.headers.origin || "");
+    if (allowedOrigins.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+    }
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Cache-Control");
     if (req.method === "OPTIONS") {
